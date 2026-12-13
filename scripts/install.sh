@@ -4,6 +4,9 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
+PY="${TASKBAR_LYRICS_PYTHON:-/usr/bin/python3}"
+export TASKBAR_LYRICS_PYTHON="$PY"
+
 DAEMON_DEST="$HOME/.local/share/taskbar-lyrics"
 APPLET_DEST="$HOME/.local/share/cinnamon/applets/taskbar-lyrics@local"
 SYSTEMD_DEST="$HOME/.config/systemd/user"
@@ -39,7 +42,7 @@ if gsettings get org.cinnamon enabled-applets | grep -q "taskbar-lyrics@local"; 
 fi
 
 echo "==> Registering Cinnamon applet..."
-python3 "$REPO_ROOT/scripts/register_applet.py"
+"$PY" "$REPO_ROOT/scripts/register_applet.py"
 
 if [ "$WAS_REGISTERED" -eq 1 ]; then
     echo "==> Reloading already-registered Cinnamon applet..."

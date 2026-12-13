@@ -5,6 +5,12 @@ from pathlib import Path
 import unittest
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+try:
+    import yaml as _yaml  # noqa: F401
+    HAVE_YAML = True
+except ImportError:
+    HAVE_YAML = False
+
 from taskbar_lyrics.models import TrackQuery
 from taskbar_lyrics.providers.http import ProviderError
 from taskbar_lyrics.providers.kugou import KugouProvider
@@ -46,6 +52,7 @@ class FakeHttp:
 
 
 class TestProviders(unittest.TestCase):
+    @unittest.skipUnless(HAVE_YAML, "PyYAML not available")
     def test_lrclib_get_with_wordsync(self) -> None:
         get_data = _load_fixture("a_lrclib_get.json")
         http = FakeHttp([("/api/get", get_data)])

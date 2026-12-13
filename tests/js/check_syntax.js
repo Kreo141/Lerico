@@ -58,6 +58,14 @@ if (jsFiles.length === 0) {
     System.exit(1);
 }
 
+const requiredJsFiles = ['applet.js', 'highlight.js', 'overlay.js'];
+for (let i = 0; i < requiredJsFiles.length; i++) {
+    if (jsFiles.indexOf(requiredJsFiles[i]) === -1) {
+        printerr('FAIL: Missing required JS file: ' + requiredJsFiles[i]);
+        failed = true;
+    }
+}
+
 for (let i = 0; i < jsFiles.length; i++) {
     const name = jsFiles[i];
     const fullPath = GLib.build_filenamev([appletDirPath, name]);
@@ -93,6 +101,10 @@ for (let i = 0; i < jsonFiles.length; i++) {
                 'hide-when-paused',
                 'font-size',
                 'bold',
+                'enable-hover-expand',
+                'overlay-width',
+                'overlay-height',
+                'accent-tint',
             ];
             for (let k = 0; k < expectedKeys.length; k++) {
                 const key = expectedKeys[k];

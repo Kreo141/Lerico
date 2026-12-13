@@ -1,11 +1,20 @@
 import unittest
+from unittest import mock
 
-from taskbar_lyrics.mpris import (
-    PlayerInfo,
-    is_ignored_player,
-    parse_metadata,
-    select_active,
-)
+try:
+    import dbus
+    from taskbar_lyrics.mpris import (
+        MPRIS_PATH,
+        MPRIS_PLAYER_IFACE,
+        MprisWatcher,
+        PlayerInfo,
+        TrackMetadata,
+        is_ignored_player,
+        parse_metadata,
+        select_active,
+    )
+except ImportError as exc:
+    raise unittest.SkipTest(f"dbus-python not available: {exc}")
 
 
 class TestMprisSelect(unittest.TestCase):
@@ -97,6 +106,7 @@ class TestMprisSelect(unittest.TestCase):
                 "xesam:title": "Song Title",
                 "xesam:album": "Album Name",
                 "xesam:url": "file:///music/song.flac",
+                "mpris:artUrl": "  https://example.com/cover.jpg  ",
             }
         )
         self.assertEqual(meta.trackid, "/org/mpris/Track/7")
@@ -106,6 +116,64 @@ class TestMprisSelect(unittest.TestCase):
         self.assertEqual(meta.length_us, 213500000)
         self.assertAlmostEqual(meta.length_s, 213.5)
         self.assertEqual(meta.url, "file:///music/song.flac")
+        self.assertEqual(meta.art_url, "https://example.com/cover.jpg")
+        self.assertEqual(parse_metadata({}).art_url, "")
+
+    def test_set_position(self) -> None:
+        mock_bus = mock.MagicMock()
+        mock_obj = mock.MagicMock()
+        mock_iface = mock.MagicMock()
+        mock_bus.get_object.return_value = mock_obj
+
+        watcher = MprisWatcher(bus=mock_bus)
+        no_trackid = PlayerInfo(
+            bus_name="org.mpris.MediaPlayer2.spotify",
+            unique=":1.1",
+            short_name="spotify",
+            metadata=TrackMetadata(trackid=""),
+        )
+        self.assertFalse(watcher.set_position(no_trackid, 5_000_000))
+
+        player = PlayerInfo(
+            bus_name="org.mpris.MediaPlayer2.spotify",
+            unique=":1.1",
+            short_name="spotify",
+            metadata=TrackMetadata(trackid="/org/mpris/Track/7"),
+        )
+        with mock.patch("dbus.Interface", return_value=mock_iface) as iface_cls:
+            self.assertTrue(watcher.set_position(player, -250))
+            mock_bus.get_object.assert_called_with(
+                "org.mpris.MediaPlayer2.spotify", MPRIS_PATH, introspect=False
+            )
+            iface_cls.assert_called_with(mock_obj, MPRIS_PLAYER_IFACE)
+            args, kwargs = mock_iface.SetPosition.call_args
+            self.assertEqual(str(args[0]), "/org/mpris/Track/7")
+            self.assertEqual(int(args[1]), 0)
+            self.assertIn("reply_handler", kwargs)
+            self.assertIn("error_handler", kwargs)
+
+            self.assertTrue(watcher.set_position(player, 6_000_000))
+            args2, _ = mock_iface.SetPosition.call_args
+            self.assertEqual(int(args2[1]), 6_000_000)
+
+    def test_seeked_signal_dispatches_to_callback(self) -> None:
+        import dbus
+
+        received = []
+        watcher = MprisWatcher(
+            bus=mock.MagicMock(),
+            on_seeked=lambda info, pos_s: received.append((info.bus_name, pos_s)),
+        )
+        player = PlayerInfo(
+            bus_name="org.mpris.MediaPlayer2.spotify",
+            unique=":1.42",
+            short_name="spotify",
+        )
+        watcher._players[player.bus_name] = player
+        watcher._by_unique[player.unique] = player
+
+        watcher._on_seeked(dbus.Int64(12_500_000), sender=":1.42")
+        self.assertEqual(received, [("org.mpris.MediaPlayer2.spotify", 12.5)])
 
 
 if __name__ == "__main__":

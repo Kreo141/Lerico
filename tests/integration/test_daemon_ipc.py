@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -57,11 +58,15 @@ class TestDaemonIpcIntegration(unittest.TestCase):
         import dbus
         from dbus.mainloop.glib import DBusGMainLoop
         from gi.repository import GLib
+        from PIL import Image
 
         DBusGMainLoop(set_as_default=True)
         bus = dbus.SessionBus()
 
         with tempfile.TemporaryDirectory() as cache_dir:
+            art_file = Path(cache_dir) / "cover.png"
+            Image.new("RGB", (16, 16), (35, 165, 200)).save(art_file, format="PNG")
+
             env = os.environ.copy()
             env["PYTHONPATH"] = str(REPO_ROOT / "daemon")
             env["PYTHONUNBUFFERED"] = "1"
@@ -82,6 +87,8 @@ class TestDaemonIpcIntegration(unittest.TestCase):
                     "60.0",
                     "--start-pos",
                     "0.0",
+                    "--art-url",
+                    art_file.as_uri(),
                 ],
                 cwd=str(REPO_ROOT),
                 env=env,
@@ -209,6 +216,50 @@ class TestDaemonIpcIntegration(unittest.TestCase):
                     seek_states = [s for s in states if s.get("line_index") == 4]
                     self.assertTrue(seek_states, f"Expected line_index 4 after SetPosition, got: {states}")
                     self.assertEqual(seek_states[-1]["line"]["text"], EXPECTED_LINES[4])
+
+                    _wait_until(
+                        lambda: any(
+                            s.get("art_path") == str(art_file) and s.get("accent_color")
+                            for s in states
+                        )
+                    )
+                    art_states = [
+                        s
+                        for s in states
+                        if s.get("art_path") == str(art_file) and s.get("accent_color")
+                    ]
+                    self.assertTrue(
+                        art_states,
+                        f"Expected art_path and accent_color in state, got: {states}",
+                    )
+                    art_state = art_states[-1]
+                    self.assertEqual(art_state["track"]["art_path"], str(art_file))
+                    self.assertTrue(
+                        re.fullmatch(r"#[0-9a-f]{6}", art_state["accent_color"]),
+                        f"Unexpected accent_color: {art_state['accent_color']}",
+                    )
+                    self.assertEqual(
+                        art_state["track"]["accent_color"], art_state["accent_color"]
+                    )
+                    self.assertEqual(len(art_state["lines"]), len(EXPECTED_LINES))
+                    for i, line_entry in enumerate(art_state["lines"]):
+                        self.assertEqual(line_entry["index"], i)
+                        self.assertEqual(line_entry["text"], EXPECTED_LINES[i])
+                        self.assertGreater(line_entry["end"], line_entry["start"])
+
+                    # Verify Command({"action":"seek","position_ms":6000}) seeks to line index 5
+                    states.clear()
+                    self.assertFalse(bool(daemon_iface.Command("not-json")))
+                    self.assertTrue(
+                        bool(daemon_iface.Command('{"action":"seek","position_ms":6000}'))
+                    )
+                    _wait_until(lambda: any(s.get("line_index") == 5 for s in states))
+                    cmd_seek_states = [s for s in states if s.get("line_index") == 5]
+                    self.assertTrue(
+                        cmd_seek_states,
+                        f"Expected line_index 5 after Command seek, got: {states}",
+                    )
+                    self.assertEqual(cmd_seek_states[-1]["line"]["text"], EXPECTED_LINES[5])
 
                     # Pause mock player and wait for Paused StateChanged
                     states.clear()

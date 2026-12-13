@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from .models import Line, Lyrics, TrackQuery
 
@@ -90,6 +90,8 @@ def build_state(
     current_pos: float,
     rate: float,
     offset_ms: float = 0.0,
+    art_path: str = "",
+    accent_color: str = "",
 ) -> Dict[str, Any]:
     """Build the IPC state dictionary matching docs/PROTOCOL.md."""
     offset_s = float(offset_ms) / 1000.0
@@ -102,6 +104,8 @@ def build_state(
             "title": track.title,
             "album": track.album,
             "length": float(track.duration),
+            "art_path": art_path,
+            "accent_color": accent_color,
         }
     else:
         track_dict = {
@@ -109,10 +113,24 @@ def build_state(
             "title": "",
             "album": "",
             "length": 0.0,
+            "art_path": art_path,
+            "accent_color": accent_color,
         }
 
+    lines_list: List[Dict[str, Any]] = []
     if lyrics_status == "found" and lyrics is not None and lyrics.lines:
         line_count = len(lyrics.lines)
+        for idx, ln in enumerate(lyrics.lines):
+            nxt = lyrics.lines[idx + 1].start if idx + 1 < line_count else None
+            lines_list.append(
+                {
+                    "index": idx,
+                    "start": ln.start,
+                    "end": effective_end(ln, nxt),
+                    "text": ln.text,
+                    "words": [[w.start, w.end, w.text] for w in ln.words],
+                }
+            )
         line_index = find_line_index(lyrics, effective_current_pos)
         word_synced = bool(lyrics.word_synced)
         if 0 <= line_index < line_count:
@@ -148,12 +166,15 @@ def build_state(
         "status": status,
         "player": player,
         "track": track_dict,
+        "art_path": art_path,
+        "accent_color": accent_color,
         "lyrics_status": lyrics_status,
         "provider": provider,
         "word_synced": word_synced,
         "line_index": line_index,
         "line_count": line_count,
         "line": line_dict,
+        "lines": lines_list,
         "next_line": next_line,
         "position": effective_anchor_pos,
         "anchor_monotonic": float(anchor_monotonic),

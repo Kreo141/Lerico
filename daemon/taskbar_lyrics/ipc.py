@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Optional
 
 import dbus
 import dbus.exceptions
@@ -29,6 +29,7 @@ class LyricsService(dbus.service.Object):
         bus: dbus.Bus,
         get_state_fn: Callable[[], Dict[str, Any]],
         refetch_fn: Callable[[], bool],
+        command_fn: Optional[Callable[[Dict[str, Any]], bool]] = None,
     ) -> None:
         try:
             self._bus_name = dbus.service.BusName(BUS_NAME, bus=bus, do_not_queue=True)
@@ -38,6 +39,7 @@ class LyricsService(dbus.service.Object):
         super().__init__(self._bus_name, OBJECT_PATH)
         self._get_state_fn = get_state_fn
         self._refetch_fn = refetch_fn
+        self._command_fn = command_fn
 
     @dbus.service.method(INTERFACE_NAME, in_signature="", out_signature="s")
     def GetState(self) -> str:
@@ -53,6 +55,26 @@ class LyricsService(dbus.service.Object):
     def Ping(self) -> str:
         """Return the daemon version string."""
         return __version__
+
+    @dbus.service.method(INTERFACE_NAME, in_signature="s", out_signature="b")
+    def Command(self, payload_json: str) -> bool:
+        """Execute a JSON-encoded command payload."""
+        if self._command_fn is None:
+            return False
+        try:
+            payload = json.loads(str(payload_json))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return False
+        if not isinstance(payload, dict):
+            return False
+        return bool(self._command_fn(payload))
+
+    @dbus.service.method(INTERFACE_NAME, in_signature="x", out_signature="b")
+    def Seek(self, position_ms: int) -> bool:
+        """Seek active player to position_ms (milliseconds)."""
+        if self._command_fn is None:
+            return False
+        return bool(self._command_fn({"action": "seek", "position_ms": int(position_ms)}))
 
     @dbus.service.signal(INTERFACE_NAME, signature="s")
     def StateChanged(self, state_json: str) -> None:

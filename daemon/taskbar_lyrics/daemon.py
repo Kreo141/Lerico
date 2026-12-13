@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import logging
+import math
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -9,6 +10,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import dbus
 from gi.repository import GLib
 
+from .art import ArtCache
 from .cache import LyricsCache
 from .clock import PlaybackClock
 from .config import Config, DEFAULT_PROVIDERS
@@ -175,12 +177,17 @@ class LyricsDaemon:
 
         self._clock = PlaybackClock()
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="lyrics-fetch")
+        self._art_cache = ArtCache(root=Path(cache.root) / "art")
 
         self._active_bus_name: Optional[str] = None
         self._active_track_sig: Optional[Tuple[str, str, str, str, int]] = None
         self._current_query: Optional[TrackQuery] = None
         self._current_track_key: Optional[str] = None
         self._fetch_gen: int = 0
+        self._art_url: str = ""
+        self._art_path: str = ""
+        self._accent_color: str = ""
+        self._art_gen: int = 0
 
         self._status: str = "NoPlayer"
         self._player_name: str = ""
@@ -205,6 +212,7 @@ class LyricsDaemon:
             bus=self._bus,
             get_state_fn=self.get_state,
             refetch_fn=self.refetch,
+            command_fn=self.handle_command,
         )
         self._watcher = MprisWatcher(
             bus=self._bus,
@@ -243,7 +251,47 @@ class LyricsDaemon:
             current_pos=self._clock.position(),
             rate=self._rate,
             offset_ms=self._config.offset_ms,
+            art_path=self._art_path,
+            accent_color=self._accent_color,
         )
+
+    def handle_command(self, payload: Dict[str, Any]) -> bool:
+        """Handle an IPC control command payload."""
+        if not isinstance(payload, dict):
+            return False
+        if payload.get("action") == "seek" and "position_ms" in payload:
+            raw_pos = payload["position_ms"]
+            if isinstance(raw_pos, bool):
+                return False
+            try:
+                pos_ms = float(raw_pos)
+            except (TypeError, ValueError):
+                return False
+            if not math.isfinite(pos_ms):
+                return False
+
+            target_ms = max(0.0, pos_ms - self._config.offset_ms)
+            active_player = (
+                self._watcher.players.get(self._active_bus_name)
+                if self._active_bus_name is not None
+                else None
+            )
+            if active_player is None:
+                active_player = select_active(self._watcher.players.values())
+            if active_player is None:
+                return False
+
+            if self._watcher.set_position(active_player, int(round(target_ms * 1000.0))):
+                self._clock.set(
+                    target_ms / 1000.0,
+                    playing=(self._status == "Playing"),
+                    rate=self._rate,
+                    length=active_player.metadata.length_s,
+                )
+                self._recompute_line_index()
+                self._emit_state()
+                return True
+        return False
 
     def refetch(self) -> bool:
         """Drop cache entry for the active track and trigger a fresh lookup."""
@@ -460,6 +508,7 @@ class LyricsDaemon:
                 self._player_name = new_player_name
                 self._rate = 1.0
                 self._clock.set(0.0, False, 1.0, length=0.0)
+                self._reset_and_resolve_art("")
                 self._update_timers()
                 self._emit_state()
             return
@@ -494,6 +543,7 @@ class LyricsDaemon:
                 active.rate,
                 length=meta.length_s,
             )
+            self._reset_and_resolve_art(meta.art_url)
             self._handle_track_change(active)
             self._schedule_track_pos_query(active.bus_name, track_sig)
             self._update_timers()
@@ -503,6 +553,9 @@ class LyricsDaemon:
             return
 
         need_emit = False
+        if meta.art_url != self._art_url:
+            self._reset_and_resolve_art(meta.art_url)
+            need_emit = True
         if initial_pos is not None:
             if self._clock.correct(initial_pos):
                 need_emit = True
@@ -721,4 +774,29 @@ class LyricsDaemon:
         self._lyrics_status = "loading"
         self._emit_state()
         self._submit_fetch(query, track_key, gen)
+        return GLib.SOURCE_REMOVE
+
+    def _reset_and_resolve_art(self, art_url: str) -> None:
+        self._art_url = art_url
+        self._art_path = ""
+        self._accent_color = ""
+        self._art_gen += 1
+        if not art_url:
+            return
+        gen = self._art_gen
+
+        def _worker() -> None:
+            local_path, accent = self._art_cache.resolve(art_url)
+            GLib.idle_add(self._on_art_resolved, gen, art_url, local_path, accent)
+
+        self._executor.submit(_worker)
+
+    def _on_art_resolved(
+        self, gen: int, art_url: str, local_path: str, accent: str
+    ) -> bool:
+        if gen != self._art_gen or art_url != self._art_url:
+            return GLib.SOURCE_REMOVE
+        self._art_path = local_path
+        self._accent_color = accent
+        self._emit_state()
         return GLib.SOURCE_REMOVE

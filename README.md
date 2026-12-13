@@ -1,6 +1,6 @@
 # Lerico — Taskbar Synced Lyrics for Cinnamon
 
-A lightweight Linux desktop application that monitors active media playback over MPRIS/D-Bus, fetches word- or line-synced lyrics, and renders the active lyric line directly in the Linux Mint Cinnamon panel with smooth vertical slide transitions and progressive karaoke highlighting.
+A lightweight Linux desktop application that monitors active media playback over MPRIS/D-Bus, fetches word- or line-synced lyrics, and renders the active lyric line directly in the Linux Mint Cinnamon panel—plus an **Apple Music-style hover-expandable floating lyrics overlay**.
 
 ## Features
 - **Automatic Boot Startup:** Runs as a `systemd --user` D-Bus service (`taskbar-lyrics.service`) with `Restart=on-failure` and `WantedBy=default.target`.
@@ -14,6 +14,10 @@ A lightweight Linux desktop application that monitors active media playback over
   - Vertical slide + fade transitions (`Clutter.Actor.ease` with `EASE_OUT_QUAD`) on line changes.
   - Progressive Pango-markup karaoke highlighting (word-level timestamps when available, smooth time-based interpolation for line-synced `.lrc`).
   - Automatic marquee scrolling or truncation for long lines, and auto-hide when paused/stopped or when no lyrics exist.
+- **Hover-Expandable Apple Music-Style Floating Card:**
+  - Hovering over the taskbar lyrics smoothly expands a dark translucent floating card directly above (or below, for top panels) the taskbar applet while fading out the taskbar lyric text without hover flicker.
+  - Displays cached album art (`mpris:artUrl`), track title/artist, subtle ambient background tint extracted from the cover art, and a live playback progress bar.
+  - Full scrollable synced lyrics with dimmed past/upcoming lines, karaoke-highlighted active line, smooth auto-scroll (with a 3 s pause on manual wheel scrolling), and **click-to-seek** (`SetPosition` over MPRIS).
 
 ## Project Directory Structure
 
@@ -27,6 +31,7 @@ Lerico/
 │   └── taskbar_lyrics/
 │       ├── __init__.py
 │       ├── __main__.py
+│       ├── art.py
 │       ├── cache.py
 │       ├── clock.py
 │       ├── config.py
@@ -49,6 +54,7 @@ Lerico/
 │       ├── applet.js
 │       ├── highlight.js
 │       ├── metadata.json
+│       ├── overlay.js
 │       ├── settings-schema.json
 │       └── stylesheet.css
 ├── systemd/
@@ -68,21 +74,17 @@ Lerico/
     │   └── test_daemon_ipc.py
     ├── js/
     │   ├── check_syntax.js
-    │   └── test_highlight.js
+    │   ├── test_highlight.js
+    │   └── test_hover_logic.js
     ├── live/
     │   ├── __init__.py
     │   └── test_live_providers.py
-    ├── test_cache.py
-    ├── test_chain.py
-    ├── test_clock.py
-    ├── test_lrc.py
-    ├── test_mpris_select.py
-    ├── test_providers.py
-    ├── test_query.py
-    └── test_sync.py
+    └── test_{art,cache,chain,clock,lrc,mpris_select,providers,query,sync}.py
 ```
 
 ## Installation & Removal
+
+> **Python Interpreter Note:** The scripts always use the system interpreter `/usr/bin/python3` (needs the apt packages `python3-dbus`, `python3-gi`, `python3-yaml`, `python3-pil`), so an active virtualenv doesn't matter. Override with `TASKBAR_LYRICS_PYTHON=...`.
 
 ### Install
 ```bash
@@ -105,20 +107,17 @@ bash scripts/run_tests.sh
 bash scripts/run_tests.sh --live
 
 # Live provider benchmark table
-PYTHONPATH=daemon python3 scripts/verify_providers.py
+PYTHONPATH=daemon /usr/bin/python3 scripts/verify_providers.py
 ```
 
 ## Using & Customizing the Applet
 
 - **Add / Toggle in Panel:** Right-click the Cinnamon panel → **Applets** → search for **Taskbar Lyrics** (`taskbar-lyrics@local`).
 - **Move in Panel:** Right-click the panel → enable **Panel edit mode** → drag the `♪ Taskbar Lyrics` placeholder to your preferred zone/position, then turn off Panel edit mode.
+- **Hover Overlay & Click-to-Seek:** Hover over the taskbar lyric to expand the floating card; move into the card to scroll or click any lyric line to seek playback to that line.
 - **Customize Appearance:** Right-click the applet on the panel → **Configure...** to adjust:
-  - **Max Width** (`max-width`, default `450` px)
-  - **Sung Text Color** (`sung-color`) and **Unsung Text Color** (`unsung-color`)
-  - **Animation Duration** (`animation-ms`, default `280` ms)
-  - **Overflow Mode** (`marquee` or `truncate`)
-  - **Hide When Paused** (`hide-when-paused`, default `true`)
-  - **Font Size** (`font-size`, `0` = theme default) and **Bold** (`bold`)
+  - **Taskbar:** `max-width` (default `450` px), `sung-color`, `unsung-color`, `animation-ms` (default `280` ms), `overflow-mode` (`marquee` / `truncate`), `hide-when-paused` (default `true`), `font-size` (`0` = theme default), and `bold`.
+  - **Floating Overlay:** `enable-hover-expand` (default `true`), `overlay-width` (default `380` px), `overlay-height` (default `440` px), and `accent-tint` (default `true`).
 - **Refetch Current Track:** Right-click the applet → **Refetch lyrics** (drops the cached entry and re-queries providers).
 
 ## Daemon Configuration
@@ -139,7 +138,7 @@ Optional JSON file at `~/.config/taskbar-lyrics/config.json`:
 
 ## Cache & Logs
 
-- **Cache directory:** `~/.cache/taskbar-lyrics/lyrics/` (stores JSON entries keyed by track metadata hash; clear with `rm -rf ~/.cache/taskbar-lyrics/lyrics/`).
+- **Cache directory:** `~/.cache/taskbar-lyrics/lyrics/` (lyrics JSON) and `~/.cache/taskbar-lyrics/art/` (cached album cover artwork).
 - **Daemon logs:** `journalctl --user -u taskbar-lyrics -f`
 - **Cinnamon applet logs:** `~/.xsession-errors` or **Looking Glass** (`Alt+F2` → type `lg` → **Logs** tab)
-- **Live IPC state inspector:** `PYTHONPATH=daemon python3 scripts/lyrics_state.py --watch`
+- **Live IPC state inspector:** `PYTHONPATH=daemon /usr/bin/python3 scripts/lyrics_state.py --watch`

@@ -10,12 +10,15 @@ const Settings = imports.ui.settings;
 const PopupMenu = imports.ui.popupMenu;
 
 const Highlight = require('./highlight');
+const { LyricsOverlay } = require('./overlay');
 
 const DBUS_NAME = 'org.taskbarlyrics.Daemon';
 const DBUS_PATH = '/org/taskbarlyrics/Daemon';
 const DBUS_IFACE = 'org.taskbarlyrics.Daemon1';
 const PANEL_EDIT_MODE_KEY = 'panel-edit-mode';
 const TICK_INTERVAL_MS = 33;
+const HOVER_OPEN_DELAY_MS = 120;
+const HOVER_CLOSE_DELAY_MS = 220;
 
 class TaskbarLyricsApplet extends Applet.Applet {
     constructor(metadata, orientation, panelHeight, instanceId) {
@@ -30,6 +33,15 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this._dbusSignalId = 0;
         this._panelEditModeSignalId = 0;
         this._refetchSignalId = 0;
+        this._enterSignalId = 0;
+        this._leaveSignalId = 0;
+
+        this._appletHovered = false;
+        this._overlayHovered = false;
+        this._overlayOpen = false;
+        this._hoverOpenTimerId = 0;
+        this._hoverCloseTimerId = 0;
+        this._overlay = null;
 
         this._state = null;
         this._lastTrackKey = null;
@@ -47,7 +59,13 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this._hideWhenPaused = true;
         this._fontSize = 0;
         this._bold = true;
+        this._enableHoverExpand = true;
+        this._overlayWidth = 380;
+        this._overlayHeight = 440;
+        this._accentTint = true;
 
+        this.actor.reactive = true;
+        this.actor.track_hover = true;
         this.actor.add_style_class_name('taskbar-lyrics-box');
 
         this._clip = new St.Widget({
@@ -72,6 +90,24 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this.settings.bind('hide-when-paused', '_hideWhenPaused', () => this._onSettingsChanged());
         this.settings.bind('font-size', '_fontSize', () => this._onSettingsChanged());
         this.settings.bind('bold', '_bold', () => this._onSettingsChanged());
+        this.settings.bind('enable-hover-expand', '_enableHoverExpand', () => this._onOverlaySettingsChanged());
+        this.settings.bind('overlay-width', '_overlayWidth', () => this._onOverlaySettingsChanged());
+        this.settings.bind('overlay-height', '_overlayHeight', () => this._onOverlaySettingsChanged());
+        this.settings.bind('accent-tint', '_accentTint', () => this._onOverlaySettingsChanged());
+
+        this._overlay = new LyricsOverlay({
+            width: this._overlayWidth,
+            height: this._overlayHeight,
+            accentTint: this._accentTint,
+            sungColor: this._sungColor,
+            unsungColor: this._unsungColor,
+            onSeek: (positionMs) => this._onSeekRequested(positionMs),
+            onEnter: () => this._onOverlayEnter(),
+            onLeave: () => this._onOverlayLeave(),
+        });
+
+        this._enterSignalId = this.actor.connect('enter-event', () => this._onAppletEnter());
+        this._leaveSignalId = this.actor.connect('leave-event', () => this._onAppletLeave());
 
         this._refetchMenuItem = new PopupMenu.PopupMenuItem('Refetch lyrics');
         this._refetchSignalId = this._refetchMenuItem.connect('activate', () => this._onRefetchActivated());
@@ -160,16 +196,219 @@ class TaskbarLyricsApplet extends Applet.Applet {
         }
     }
 
+    _getOverlayOptions() {
+        return {
+            width: this._overlayWidth,
+            height: this._overlayHeight,
+            accentTint: this._accentTint,
+            sungColor: this._sungColor,
+            unsungColor: this._unsungColor,
+        };
+    }
+
     _onSettingsChanged() {
         if (this._destroyed) {
             return;
         }
         try {
             this._applyLabelSettings();
+            if (this._overlay) {
+                this._overlay.updateOptions(this._getOverlayOptions());
+            }
             this._lastQuant = null;
             this._updateDisplay(false);
         } catch (e) {
             global.logError('[taskbar-lyrics] Settings change error: ' + e);
+        }
+    }
+
+    _onOverlaySettingsChanged() {
+        if (this._destroyed) {
+            return;
+        }
+        try {
+            if (this._overlay) {
+                this._overlay.updateOptions(this._getOverlayOptions());
+            }
+            if (!this._enableHoverExpand && (this._overlayOpen || this._hoverOpenTimerId > 0)) {
+                this._cancelHoverTimers();
+                this._appletHovered = false;
+                this._overlayHovered = false;
+                this._closeOverlay();
+            }
+        } catch (e) {
+            global.logError('[taskbar-lyrics] Overlay settings change error: ' + e);
+        }
+    }
+
+    _canExpandOverlay() {
+        return !this._destroyed &&
+            this._enableHoverExpand &&
+            !this._inPanelEditMode &&
+            !this._isVertical() &&
+            this._shouldShow &&
+            Boolean(this._state) &&
+            this._state.status !== 'NoPlayer' &&
+            this._state.status !== 'Stopped';
+    }
+
+    _cancelHoverOpenTimer() {
+        if (this._hoverOpenTimerId > 0) {
+            GLib.source_remove(this._hoverOpenTimerId);
+            this._hoverOpenTimerId = 0;
+        }
+    }
+
+    _cancelHoverCloseTimer() {
+        if (this._hoverCloseTimerId > 0) {
+            GLib.source_remove(this._hoverCloseTimerId);
+            this._hoverCloseTimerId = 0;
+        }
+    }
+
+    _cancelHoverTimers() {
+        this._cancelHoverOpenTimer();
+        this._cancelHoverCloseTimer();
+    }
+
+    _onAppletEnter() {
+        if (this._destroyed) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+        this._appletHovered = true;
+        this._cancelHoverCloseTimer();
+        if (!this._overlayOpen && this._canExpandOverlay() && this._hoverOpenTimerId === 0) {
+            this._hoverOpenTimerId = GLib.timeout_add(
+                GLib.PRIORITY_DEFAULT,
+                HOVER_OPEN_DELAY_MS,
+                () => {
+                    this._hoverOpenTimerId = 0;
+                    if (!this._destroyed) {
+                        this._openOverlay();
+                    }
+                    return GLib.SOURCE_REMOVE;
+                }
+            );
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _onAppletLeave() {
+        if (this._destroyed) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+        this._appletHovered = false;
+        this._scheduleCloseIfUnhovered();
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _onOverlayEnter() {
+        if (this._destroyed) {
+            return;
+        }
+        this._overlayHovered = true;
+        this._cancelHoverCloseTimer();
+    }
+
+    _onOverlayLeave() {
+        if (this._destroyed) {
+            return;
+        }
+        this._overlayHovered = false;
+        this._scheduleCloseIfUnhovered();
+    }
+
+    _scheduleCloseIfUnhovered() {
+        if (!this._appletHovered && !this._overlayHovered) {
+            this._cancelHoverOpenTimer();
+            if (this._overlayOpen && this._hoverCloseTimerId === 0) {
+                this._hoverCloseTimerId = GLib.timeout_add(
+                    GLib.PRIORITY_DEFAULT,
+                    HOVER_CLOSE_DELAY_MS,
+                    () => {
+                        this._hoverCloseTimerId = 0;
+                        if (!this._destroyed && !this._appletHovered && !this._overlayHovered && this._overlayOpen) {
+                            this._closeOverlay();
+                        }
+                        return GLib.SOURCE_REMOVE;
+                    }
+                );
+            }
+        }
+    }
+
+    _openOverlay() {
+        if (this._overlayOpen || !this._canExpandOverlay() || (!this._appletHovered && !this._overlayHovered)) {
+            return;
+        }
+        this._overlayOpen = true;
+        if (this._overlay) {
+            this._overlay.setState(this._state);
+            this._overlay.expand(this.actor, this._orientation);
+        }
+        if (this._clip) {
+            this._clip.remove_all_transitions();
+            this._clip.ease({
+                opacity: 0,
+                translation_y: -6,
+                duration: 150,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            });
+        }
+        if (this._state && this._state.status === 'Playing' && this._state.lyrics_status === 'found') {
+            this._startTick();
+        }
+    }
+
+    _closeOverlay() {
+        if (!this._overlayOpen) {
+            return;
+        }
+        this._overlayOpen = false;
+        if (this._overlay) {
+            this._overlay.contract();
+        }
+        if (this._clip) {
+            this._clip.remove_all_transitions();
+            this._clip.ease({
+                opacity: 255,
+                translation_y: 0,
+                duration: 180,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            });
+        }
+    }
+
+    _onSeekRequested(positionMs) {
+        if (this._destroyed) {
+            return;
+        }
+        const posMs = Math.max(0, Math.round(Number(positionMs) || 0));
+        try {
+            const payload = JSON.stringify({ action: 'seek', position_ms: posMs });
+            Gio.DBus.session.call(
+                DBUS_NAME,
+                DBUS_PATH,
+                DBUS_IFACE,
+                'Command',
+                new GLib.Variant('(s)', [payload]),
+                null,
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null,
+                (conn, res) => {
+                    if (this._destroyed) {
+                        return;
+                    }
+                    try {
+                        conn.call_finish(res);
+                    } catch (e) {
+                        global.logError('[taskbar-lyrics] Command seek failed: ' + e);
+                    }
+                }
+            );
+        } catch (e) {
+            global.logError('[taskbar-lyrics] Command seek error: ' + e);
         }
     }
 
@@ -192,6 +431,12 @@ class TaskbarLyricsApplet extends Applet.Applet {
         }
         try {
             this._orientation = orientation;
+            if (this._overlayOpen || this._hoverOpenTimerId > 0 || this._hoverCloseTimerId > 0) {
+                this._cancelHoverTimers();
+                this._appletHovered = false;
+                this._overlayHovered = false;
+                this._closeOverlay();
+            }
             this._lastQuant = null;
             this._updateDisplay(false);
         } catch (e) {
@@ -271,6 +516,9 @@ class TaskbarLyricsApplet extends Applet.Applet {
         try {
             this._state = null;
             this._stopTick();
+            if (this._overlay) {
+                this._overlay.setState(null);
+            }
             this.set_applet_tooltip('Taskbar Lyrics');
             this._updateDisplay(true);
         } catch (e) {
@@ -304,6 +552,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
             const base = (artist && title) ? (artist + ' — ' + title) : (title || artist);
             const tip = state.provider ? (base + ' · ' + state.provider) : base;
             this.set_applet_tooltip(tip);
+        }
+
+        if (this._overlay) {
+            this._overlay.setState(state);
         }
 
         this._updateDisplay(true);
@@ -375,9 +627,15 @@ class TaskbarLyricsApplet extends Applet.Applet {
 
         if (this._inPanelEditMode) {
             this._stopTick();
+            this._cancelHoverTimers();
+            this._appletHovered = false;
+            this._overlayHovered = false;
+            this._closeOverlay();
             this._currentLabel.remove_all_transitions();
             this._incomingLabel.remove_all_transitions();
             this._clip.remove_all_transitions();
+            this._clip.opacity = 255;
+            this._clip.translation_y = 0;
 
             this._currentLabel.add_style_class_name('taskbar-lyrics-placeholder');
             this._incomingLabel.remove_style_class_name('taskbar-lyrics-placeholder');
@@ -418,6 +676,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
 
         if (!shouldShow) {
             this._stopTick();
+            this._cancelHoverTimers();
+            this._appletHovered = false;
+            this._overlayHovered = false;
+            this._closeOverlay();
             this._lastTrackKey = null;
             this._lastLineIndex = null;
             this._lastLineText = null;
@@ -431,9 +693,15 @@ class TaskbarLyricsApplet extends Applet.Applet {
 
         if (this._isVertical()) {
             this._stopTick();
+            this._cancelHoverTimers();
+            this._appletHovered = false;
+            this._overlayHovered = false;
+            this._closeOverlay();
             this._currentLabel.remove_all_transitions();
             this._incomingLabel.remove_all_transitions();
             this._clip.remove_all_transitions();
+            this._clip.opacity = 255;
+            this._clip.translation_y = 0;
 
             this._currentLabel.clutter_text.set_ellipsize(Pango.EllipsizeMode.NONE);
             const noteMarkup = Highlight.buildMarkup('♪', 0, this._sungColor, this._unsungColor);
@@ -487,7 +755,7 @@ class TaskbarLyricsApplet extends Applet.Applet {
             newMarkup = Highlight.buildMarkup(lineText, sung, this._sungColor, this._unsungColor);
         }
 
-        if (doSlide) {
+        if (doSlide && !this._overlayOpen) {
             this._currentLabel.remove_all_transitions();
             this._incomingLabel.remove_all_transitions();
             this._clip.remove_all_transitions();
@@ -571,19 +839,25 @@ class TaskbarLyricsApplet extends Applet.Applet {
             this._updateMarquee(this._currentLabel, isPlaceholderNote ? null : st.line, pos, natW);
 
             const targetW = Math.max(1, Math.min(Math.ceil(natW), this._maxWidth));
-            const duration = allowTransition && !wasHidden ? Math.max(0, this._animationMs) : 0;
-            if (duration > 0 && this._clip.width > 0) {
-                this._clip.ease({
-                    width: targetW,
-                    duration: duration,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                });
-            } else {
+            if (this._overlayOpen) {
+                this._clip.opacity = 0;
+                this._clip.translation_y = -6;
                 this._clip.width = targetW;
+            } else {
+                const duration = allowTransition && !wasHidden ? Math.max(0, this._animationMs) : 0;
+                if (duration > 0 && this._clip.width > 0) {
+                    this._clip.ease({
+                        width: targetW,
+                        duration: duration,
+                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    });
+                } else {
+                    this._clip.width = targetW;
+                }
             }
         }
 
-        if (st.status === 'Playing' && !isPlaceholderNote) {
+        if (st.status === 'Playing' && (!isPlaceholderNote || this._overlayOpen)) {
             this._startTick();
         } else {
             this._stopTick();
@@ -615,26 +889,42 @@ class TaskbarLyricsApplet extends Applet.Applet {
         }
         try {
             const st = this._state;
-            if (!st || st.status !== 'Playing' || st.lyrics_status !== 'found' ||
-                !st.line || !st.line.text || this._isVertical() || this._inPanelEditMode) {
+            const hasLine = Boolean(st && st.line && st.line.text);
+            const shouldTick = Boolean(
+                st &&
+                st.status === 'Playing' &&
+                st.lyrics_status === 'found' &&
+                !this._isVertical() &&
+                !this._inPanelEditMode &&
+                (hasLine || this._overlayOpen)
+            );
+            if (!shouldTick) {
                 this._tickId = 0;
                 return GLib.SOURCE_REMOVE;
             }
 
             const nowMono = GLib.get_monotonic_time() / 1e6;
-            const pos = Highlight.effectivePosition(st, nowMono);
-            const sung = Highlight.sungChars(st.line, pos);
-            const quant = Math.floor(sung * 4);
 
-            if (quant !== this._lastQuant) {
-                this._lastQuant = quant;
-                const markup = Highlight.buildMarkup(st.line.text, sung, this._sungColor, this._unsungColor);
-                this._currentLabel.clutter_text.set_markup(markup);
-                const [, natW] = this._currentLabel.get_preferred_width(-1);
-                this._currentNatWidth = natW;
+            if (hasLine) {
+                const pos = Highlight.effectivePosition(st, nowMono);
+                const sung = Highlight.sungChars(st.line, pos);
+                const quant = Math.floor(sung * 4);
+
+                if (quant !== this._lastQuant) {
+                    this._lastQuant = quant;
+                    const markup = Highlight.buildMarkup(st.line.text, sung, this._sungColor, this._unsungColor);
+                    this._currentLabel.clutter_text.set_markup(markup);
+                    const [, natW] = this._currentLabel.get_preferred_width(-1);
+                    this._currentNatWidth = natW;
+                }
+
+                this._updateMarquee(this._currentLabel, st.line, pos, this._currentNatWidth);
             }
 
-            this._updateMarquee(this._currentLabel, st.line, pos, this._currentNatWidth);
+            if (this._overlayOpen && this._overlay) {
+                this._overlay.tick(st, nowMono);
+            }
+
             return GLib.SOURCE_CONTINUE;
         } catch (e) {
             global.logError('[taskbar-lyrics] Tick error: ' + e);
@@ -647,6 +937,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this._destroyed = true;
         try {
             this._stopTick();
+            this._cancelHoverTimers();
+            this._appletHovered = false;
+            this._overlayHovered = false;
+            this._overlayOpen = false;
 
             if (this._dbusSignalId > 0) {
                 Gio.DBus.session.signal_unsubscribe(this._dbusSignalId);
@@ -670,10 +964,22 @@ class TaskbarLyricsApplet extends Applet.Applet {
             }
 
             if (this.actor) {
+                if (this._enterSignalId > 0) {
+                    this.actor.disconnect(this._enterSignalId);
+                    this._enterSignalId = 0;
+                }
+                if (this._leaveSignalId > 0) {
+                    this.actor.disconnect(this._leaveSignalId);
+                    this._leaveSignalId = 0;
+                }
                 this.actor.remove_all_transitions();
             }
             if (this._clip) {
                 this._clip.remove_all_transitions();
+            }
+            if (this._overlay) {
+                this._overlay.destroy();
+                this._overlay = null;
             }
             if (this._currentLabel) {
                 this._currentLabel.remove_all_transitions();

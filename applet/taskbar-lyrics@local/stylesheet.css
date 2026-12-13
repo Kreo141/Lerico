@@ -10,3 +10,146 @@
     padding: 0 4px;
     font-style: italic;
 }
+
+.taskbar-lyrics-overlay {
+    background-color: rgba(18, 18, 22, 0.90);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    padding: 16px 16px 12px 16px;
+}
+
+.taskbar-lyrics-overlay-header {
+    spacing: 12px;
+    padding-bottom: 10px;
+}
+
+.taskbar-lyrics-overlay-header-row {
+    spacing: 12px;
+}
+
+.taskbar-lyrics-art-frame {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.taskbar-lyrics-art-fallback {
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.taskbar-lyrics-overlay-meta {
+    spacing: 2px;
+}
+
+.taskbar-lyrics-overlay-title {
+    font-size: 14px;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.taskbar-lyrics-overlay-artist {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.taskbar-lyrics-progress-track {
+    height: 3px;
+    border-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.taskbar-lyrics-progress-fill {
+    height: 3px;
+    border-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+.taskbar-lyrics-viewport-stack,
+.taskbar-lyrics-viewport {
+    padding: 0;
+}
+
+.taskbar-lyrics-scroll {
+    padding: 0;
+}
+
+.taskbar-lyrics-scroll StScrollBar {
+    min-width: 0px;
+    width: 0px;
+    padding: 0px;
+    margin: 0px;
+}
+
+.taskbar-lyrics-scroll StScrollBar StBin#trough,
+.taskbar-lyrics-scroll StScrollBar StButton#vhandle {
+    background-color: transparent;
+    border: none;
+}
+
+.taskbar-lyrics-list {
+    spacing: 6px;
+}
+
+.taskbar-lyrics-row {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background-color: transparent;
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 15px;
+    text-align: left;
+}
+
+.taskbar-lyrics-row:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.taskbar-lyrics-row-past {
+    font-size: 15px;
+    font-weight: normal;
+    color: rgba(255, 255, 255, 0.30);
+}
+
+.taskbar-lyrics-row-upcoming {
+    font-size: 15px;
+    font-weight: normal;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.taskbar-lyrics-row-active {
+    font-size: 19px;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+.taskbar-lyrics-fade-top {
+    height: 36px;
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(18, 18, 22, 0.92);
+    background-gradient-end: rgba(18, 18, 22, 0.0);
+}
+
+.taskbar-lyrics-fade-bottom {
+    height: 44px;
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(18, 18, 22, 0.0);
+    background-gradient-end: rgba(18, 18, 22, 0.95);
+}
+
+.taskbar-lyrics-empty-box {
+    padding: 24px 12px;
+    spacing: 6px;
+}
+
+.taskbar-lyrics-empty {
+    font-size: 15px;
+    font-weight: bold;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.taskbar-lyrics-empty-dots {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.35);
+}

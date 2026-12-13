@@ -62,5 +62,37 @@
         "default": true,
         "description": "Bold text",
         "tooltip": "Render lyric lines in bold weight"
+    },
+    "enable-hover-expand": {
+        "type": "switch",
+        "default": true,
+        "description": "Expand floating lyrics card on hover",
+        "tooltip": "Show the expanded floating lyrics card when hovering over the taskbar lyrics"
+    },
+    "overlay-width": {
+        "type": "spinbutton",
+        "default": 380,
+        "min": 300,
+        "max": 600,
+        "step": 10,
+        "units": "px",
+        "description": "Floating card width",
+        "tooltip": "Width of the expanded floating lyrics card in pixels"
+    },
+    "overlay-height": {
+        "type": "spinbutton",
+        "default": 440,
+        "min": 300,
+        "max": 700,
+        "step": 10,
+        "units": "px",
+        "description": "Floating card height",
+        "tooltip": "Height of the expanded floating lyrics card in pixels"
+    },
+    "accent-tint": {
+        "type": "switch",
+        "default": true,
+        "description": "Tint floating card with album art accent color",
+        "tooltip": "Subtly tint the floating card background using the current album art accent color"
     }
 }

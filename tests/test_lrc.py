@@ -4,6 +4,12 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
+try:
+    import yaml as _yaml  # noqa: F401
+    HAVE_YAML = True
+except ImportError:
+    HAVE_YAML = False
+
 from taskbar_lyrics import lrc
 from taskbar_lyrics.lrc import (
     decode_krc,
@@ -81,6 +87,7 @@ class TestLrcParsers(unittest.TestCase):
         self.assertAlmostEqual(line2.words[1].start, 20.50)
         self.assertAlmostEqual(line2.words[1].end, 21.50)
 
+    @unittest.skipUnless(HAVE_YAML, "PyYAML not available")
     def test_parse_lyricsfile_live_fixture(self) -> None:
         yaml_text = (FIXTURES / "a_sample_lyricsfile.yaml").read_text(encoding="utf-8")
         lyrics = parse_lyricsfile(yaml_text, provider="lrclib")
@@ -94,6 +101,7 @@ class TestLrcParsers(unittest.TestCase):
         self.assertIn("goin' on", joined_all)
         self.assertNotIn("True", joined_all)
 
+    @unittest.skipUnless(HAVE_YAML, "PyYAML not available")
     def test_parse_lyricsfile_yaml_bool_word_recovery(self) -> None:
         sample = """
 version: '1.0'

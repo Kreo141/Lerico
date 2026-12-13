@@ -110,6 +110,8 @@ class TestSync(unittest.TestCase):
             current_pos=10.5,
             rate=1.0,
             offset_ms=500.0,
+            art_path="/tmp/cover.png",
+            accent_color="#3a8fb7",
         )
         # 10.5 + 0.5s offset = 11.0 -> at start of second word ("We're " = 6/10)
         self.assertEqual(state["version"], 1)
@@ -120,6 +122,29 @@ class TestSync(unittest.TestCase):
         self.assertAlmostEqual(state["position"], 11.0)
         self.assertAlmostEqual(state["offset"], 0.5)
         self.assertAlmostEqual(state["progress"], 0.6)
+        self.assertEqual(state["art_path"], "/tmp/cover.png")
+        self.assertEqual(state["accent_color"], "#3a8fb7")
+        self.assertEqual(state["track"]["art_path"], "/tmp/cover.png")
+        self.assertEqual(state["track"]["accent_color"], "#3a8fb7")
+        self.assertEqual(
+            state["lines"],
+            [
+                {
+                    "index": 0,
+                    "start": 10.0,
+                    "end": 15.0,
+                    "text": "We're here",
+                    "words": [[10.0, 11.0, "We're "], [11.0, 12.0, "here"]],
+                },
+                {
+                    "index": 1,
+                    "start": 15.0,
+                    "end": 20.0,
+                    "text": "Next",
+                    "words": [],
+                },
+            ],
+        )
         self.assertEqual(state["line"]["end"], 15.0)
         self.assertEqual(
             state["line"]["words"],
@@ -143,6 +168,26 @@ class TestSync(unittest.TestCase):
         self.assertEqual(before["line_index"], -1)
         self.assertIsNone(before["line"])
         self.assertEqual(before["next_line"], "We're here")
+        self.assertEqual(before["art_path"], "")
+        self.assertEqual(before["accent_color"], "")
+        self.assertEqual(len(before["lines"]), 2)
+
+        empty = build_state(
+            seq=9,
+            status="NoPlayer",
+            player="",
+            track=None,
+            lyrics_status="none",
+            provider="",
+            lyrics=None,
+            anchor_pos=0.0,
+            anchor_monotonic=1000.0,
+            current_pos=0.0,
+            rate=1.0,
+        )
+        self.assertEqual(empty["lines"], [])
+        self.assertEqual(empty["art_path"], "")
+        self.assertEqual(empty["track"]["art_path"], "")
 
 
 if __name__ == "__main__":

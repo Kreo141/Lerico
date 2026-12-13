@@ -33,6 +33,7 @@ class MockMprisPlayer(dbus.service.Object):
         length: float,
         start_pos: float,
         status: str = "Playing",
+        art_url: str = "",
         loop: Optional[GLib.MainLoop] = None,
     ) -> None:
         bus_name_str = f"org.mpris.MediaPlayer2.{name}"
@@ -46,6 +47,7 @@ class MockMprisPlayer(dbus.service.Object):
         self._title = title
         self._album = album
         self._length = max(0.0, float(length))
+        self._art_url = art_url
         self._status = status
         self._rate = 1.0
         self._anchor_pos = self._clamp_pos(float(start_pos))
@@ -76,16 +78,16 @@ class MockMprisPlayer(dbus.service.Object):
             if self._artist
             else dbus.Array([], signature="s")
         )
-        return dbus.Dictionary(
-            {
-                "mpris:trackid": self._track_id,
-                "mpris:length": dbus.Int64(int(round(self._length * 1_000_000))),
-                "xesam:artist": artists,
-                "xesam:title": dbus.String(self._title),
-                "xesam:album": dbus.String(self._album),
-            },
-            signature="sv",
-        )
+        meta: Dict[str, Any] = {
+            "mpris:trackid": self._track_id,
+            "mpris:length": dbus.Int64(int(round(self._length * 1_000_000))),
+            "xesam:artist": artists,
+            "xesam:title": dbus.String(self._title),
+            "xesam:album": dbus.String(self._album),
+        }
+        if self._art_url:
+            meta["mpris:artUrl"] = dbus.String(self._art_url)
+        return dbus.Dictionary(meta, signature="sv")
 
     def _root_props(self) -> Dict[str, Any]:
         return {
@@ -234,6 +236,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--album", default="Mock Album", help="Track album")
     parser.add_argument("--length", type=float, default=213.5, help="Track length in seconds")
     parser.add_argument("--start-pos", type=float, default=0.0, help="Initial position in seconds")
+    parser.add_argument("--art-url", default="", help="Track album art URL (mpris:artUrl)")
     parser.add_argument(
         "--pause-after",
         type=float,
@@ -263,6 +266,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         album=args.album,
         length=args.length,
         start_pos=args.start_pos,
+        art_url=args.art_url,
         loop=loop,
     )
 

@@ -4,6 +4,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
+PY="${TASKBAR_LYRICS_PYTHON:-/usr/bin/python3}"
+
 DAEMON_DEST="$HOME/.local/share/taskbar-lyrics"
 APPLET_DEST="$HOME/.local/share/cinnamon/applets/taskbar-lyrics@local"
 SYSTEMD_FILE="$HOME/.config/systemd/user/taskbar-lyrics.service"
@@ -16,7 +18,7 @@ rm -f "$SYSTEMD_FILE"
 systemctl --user daemon-reload || true
 
 echo "==> Unregistering Cinnamon applet..."
-python3 "$REPO_ROOT/scripts/register_applet.py" --remove || true
+"$PY" "$REPO_ROOT/scripts/register_applet.py" --remove || true
 
 echo "==> Removing installed daemon and applet files (keeping ~/.cache/taskbar-lyrics)..."
 rm -rf "$DAEMON_DEST"

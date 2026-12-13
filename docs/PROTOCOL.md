@@ -14,6 +14,10 @@ Session D-Bus interface for communication between `taskbar_lyrics` daemon and `t
   Drops the cache entry for the currently playing track and initiates a fresh lyrics lookup. Returns `true` if a refetch was triggered, `false` if no active track is present.
 - `Ping() -> s`
   Returns the daemon version string (`taskbar_lyrics.__version__`).
+- `Command(s payload_json) -> b`
+  Executes a JSON-encoded command payload on the daemon (for example `{"action": "seek", "position_ms": 6000}`). Returns `true` if the command succeeded, `false` on invalid JSON, non-object payload, or unsupported/failed action.
+- `Seek(x position_ms) -> b`
+  Seeks the active MPRIS player to `position_ms` (in milliseconds, before `offset` adjustment) and updates the playback clock. Returns `true` if the seek request was dispatched.
 
 ## Signals
 - `StateChanged(s json)`
@@ -40,8 +44,12 @@ Session D-Bus interface for communication between `taskbar_lyrics` daemon and `t
     "artist": "",
     "title": "",
     "album": "",
-    "length": 213.5
+    "length": 213.5,
+    "art_path": "/home/user/.cache/taskbar-lyrics/art/abc123.jpg",
+    "accent_color": "#3d85a8"
   },
+  "art_path": "/home/user/.cache/taskbar-lyrics/art/abc123.jpg",
+  "accent_color": "#3d85a8",
   "lyrics_status": "none|loading|found|not_found|instrumental|error",
   "provider": "lrclib",
   "word_synced": true,
@@ -55,6 +63,17 @@ Session D-Bus interface for communication between `taskbar_lyrics` daemon and `t
       [18.83, 19.08, "We're "]
     ]
   },
+  "lines": [
+    {
+      "index": 0,
+      "start": 18.83,
+      "end": 22.08,
+      "text": "..",
+      "words": [
+        [18.83, 19.08, "We're "]
+      ]
+    }
+  ],
   "next_line": "text or null",
   "position": 19.2,
   "anchor_monotonic": 12345.678,
@@ -72,3 +91,6 @@ Session D-Bus interface for communication between `taskbar_lyrics` daemon and `t
 - Client interpolated position: `position + (status == "Playing" ? (now - anchor_monotonic) * rate : 0)`.
 - `line_index` of `-1` means playback position is before the first lyric line.
 - `offset` is `offset_ms / 1000.0` from configuration.
+- `art_path` (at top level and duplicated in `track.art_path`) is the resolved local filesystem path to cached or local album artwork, or `""` when unavailable.
+- `accent_color` (at top level and duplicated in `track.accent_color`) is a dark-mode friendly `#rrggbb` ambient accent hex color extracted from `art_path`, or `""` when unavailable.
+- `lines` is the full list of lyric lines (`{"index", "start", "end", "text", "words"}`) when `lyrics_status == "found"` and lines exist, or `[]` otherwise. Each `end` is computed by `sync.effective_end`.

@@ -58,6 +58,7 @@ class TrackMetadata:
     length_s: float = 0.0
     url: str = ""
     length_us: int = 0
+    art_url: str = ""
 
 
 @dataclass
@@ -101,6 +102,9 @@ def parse_metadata(raw: Optional[Dict[str, Any]]) -> TrackMetadata:
     raw_url = data.get("xesam:url", "")
     url = str(raw_url) if raw_url is not None else ""
 
+    raw_art_url = data.get("mpris:artUrl", "")
+    art_url = str(raw_art_url).strip() if raw_art_url is not None else ""
+
     raw_len = data.get("mpris:length", 0)
     length_us = 0
     length_s = 0.0
@@ -116,6 +120,7 @@ def parse_metadata(raw: Optional[Dict[str, Any]]) -> TrackMetadata:
         length_s=length_s,
         url=url,
         length_us=length_us,
+        art_url=art_url,
     )
 
 
@@ -169,7 +174,7 @@ class MprisWatcher:
         self._ignore_players: List[str] = list(ignore_players or [])
         self._now = now
         self._on_update = on_update
-        self._on_seeked = on_seeked
+        self._on_seeked_cb = on_seeked
         self._on_removed = on_removed
 
         self._players: Dict[str, PlayerInfo] = {}
@@ -406,8 +411,8 @@ class MprisWatcher:
             pos_s = float(dbus_to_python(position_us)) / 1_000_000.0
         except (TypeError, ValueError):
             return
-        if self._on_seeked is not None:
-            self._on_seeked(info, pos_s)
+        if self._on_seeked_cb is not None:
+            self._on_seeked_cb(info, pos_s)
 
     def request_position(
         self, player: PlayerInfo, cb: Callable[[Optional[float]], None]
@@ -425,3 +430,24 @@ class MprisWatcher:
             )
         except dbus.DBusException:
             cb(None)
+
+    def set_position(self, player: PlayerInfo, position_us: int) -> bool:
+        """Asynchronously seek the given player to position_us via MPRIS SetPosition."""
+        pos_us = max(0, int(position_us))
+        if not player.metadata.trackid:
+            return False
+        try:
+            obj = self._bus.get_object(player.bus_name, MPRIS_PATH, introspect=False)
+            iface = dbus.Interface(obj, MPRIS_PLAYER_IFACE)
+            iface.SetPosition(
+                dbus.ObjectPath(player.metadata.trackid),
+                dbus.Int64(pos_us),
+                reply_handler=lambda *args: None,
+                error_handler=lambda err: logger.debug(
+                    "SetPosition failed for %s: %s", player.bus_name, err
+                ),
+            )
+            return True
+        except (dbus.DBusException, ValueError) as exc:
+            logger.debug("Failed to initiate SetPosition for %s: %s", player.bus_name, exc)
+            return False
