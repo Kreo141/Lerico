@@ -1,0 +1,1375 @@
+version: "1.0"
+metadata:
+  title: Never Gonna Give You Up
+  artist: Rick Astley
+  album: Whenever You Need Somebody
+  duration_ms: 213560
+lines:
+- text: "We're no strangers to love "
+  start_ms: 18834
+  end_ms: 22088
+  words:
+  - text: "We're "
+    start_ms: 18834
+    end_ms: 19086
+  - text: "no "
+    start_ms: 19086
+    end_ms: 19336
+  - text: "strangers "
+    start_ms: 19336
+    end_ms: 19870
+  - text: "to "
+    start_ms: 19870
+    end_ms: 20120
+  - text: "love "
+    start_ms: 20120
+    end_ms: 22088
+- text: "You know the rules and so do I "
+  start_ms: 22825
+  end_ms: 26870
+  words:
+  - text: "You "
+    start_ms: 22825
+    end_ms: 23057
+  - text: "know "
+    start_ms: 23057
+    end_ms: 23324
+  - text: "the "
+    start_ms: 23324
+    end_ms: 23556
+  - text: "rules "
+    start_ms: 23556
+    end_ms: 24194
+  - text: "and "
+    start_ms: 24375
+    end_ms: 24624
+  - text: "so "
+    start_ms: 24624
+    end_ms: 24957
+  - text: "do "
+    start_ms: 25144
+    end_ms: 25408
+  - text: "I "
+    start_ms: 25408
+    end_ms: 26870
+- text: "A full commitment's what I'm thinkin' of "
+  start_ms: 27046
+  end_ms: 30948
+  words:
+  - text: "A "
+    start_ms: 27046
+    end_ms: 27279
+  - text: "full "
+    start_ms: 27279
+    end_ms: 27528
+  - text: "commitment's "
+    start_ms: 27528
+    end_ms: 28344
+  - text: "what "
+    start_ms: 28344
+    end_ms: 28596
+  - text: "I'm "
+    start_ms: 28596
+    end_ms: 28929
+  - text: "thinkin' "
+    start_ms: 29130
+    end_ms: 29612
+  - text: "of "
+    start_ms: 29612
+    end_ms: 30948
+- text: "You wouldn't get this from any other guy "
+  start_ms: 31266
+  end_ms: 34908
+  words:
+  - text: "You "
+    start_ms: 31266
+    end_ms: 31518
+  - text: "wouldn't "
+    start_ms: 31518
+    end_ms: 32049
+  - text: "get "
+    start_ms: 32049
+    end_ms: 32302
+  - text: "this "
+    start_ms: 32302
+    end_ms: 32569
+  - text: "from "
+    start_ms: 32569
+    end_ms: 32906
+  - text: "any "
+    start_ms: 33100
+    end_ms: 33617
+  - text: "other "
+    start_ms: 33617
+    end_ms: 34119
+  - text: "guy "
+    start_ms: 34119
+    end_ms: 34908
+- text: "I just wanna tell you how I'm feelin' "
+  start_ms: 35225
+  end_ms: 39885
+  words:
+  - text: "I "
+    start_ms: 35225
+    end_ms: 36542
+  - text: "just "
+    start_ms: 36542
+    end_ms: 36809
+  - text: "wanna "
+    start_ms: 36809
+    end_ms: 37326
+  - text: "tell "
+    start_ms: 37326
+    end_ms: 37579
+  - text: "you "
+    start_ms: 37579
+    end_ms: 37843
+  - text: "how "
+    start_ms: 37843
+    end_ms: 38110
+  - text: "I'm "
+    start_ms: 38110
+    end_ms: 38394
+  - text: feel
+    start_ms: 38394
+    end_ms: 38943
+  - text: "in' "
+    start_ms: 38943
+    end_ms: 39885
+- text: "Gotta make you understand "
+  start_ms: 40529
+  end_ms: 43000
+  words:
+  - text: "Gotta "
+    start_ms: 40529
+    end_ms: 41014
+  - text: "make "
+    start_ms: 41014
+    end_ms: 41281
+  - text: "you "
+    start_ms: 41281
+    end_ms: 41583
+  - text: "understand "
+    start_ms: 41832
+    end_ms: 43000
+- text: "Never gonna give you up "
+  start_ms: 43167
+  end_ms: 45130
+  words:
+  - text: "Never "
+    start_ms: 43167
+    end_ms: 43417
+  - text: "gonna "
+    start_ms: 43417
+    end_ms: 43701
+  - text: "give "
+    start_ms: 43701
+    end_ms: 44085
+  - text: "you "
+    start_ms: 44085
+    end_ms: 44468
+  - text: "up "
+    start_ms: 44468
+    end_ms: 45130
+- text: "Never gonna let you down "
+  start_ms: 45305
+  end_ms: 47358
+  words:
+  - text: "Never "
+    start_ms: 45305
+    end_ms: 45555
+  - text: "gonna "
+    start_ms: 45555
+    end_ms: 45787
+  - text: "let "
+    start_ms: 45787
+    end_ms: 46205
+  - text: "you "
+    start_ms: 46205
+    end_ms: 46556
+  - text: "down "
+    start_ms: 46556
+    end_ms: 47358
+- text: "Never gonna run around and desert you "
+  start_ms: 47405
+  end_ms: 51226
+  words:
+  - text: "Never "
+    start_ms: 47405
+    end_ms: 47672
+  - text: "gonna "
+    start_ms: 47672
+    end_ms: 47924
+  - text: "run "
+    start_ms: 47924
+    end_ms: 48473
+  - text: "around "
+    start_ms: 48473
+    end_ms: 49225
+  - text: "and "
+    start_ms: 49225
+    end_ms: 49593
+  - text: "desert "
+    start_ms: 49773
+    end_ms: 50543
+  - text: "you "
+    start_ms: 50543
+    end_ms: 51226
+- text: "Never gonna make you cry "
+  start_ms: 51662
+  end_ms: 53630
+  words:
+  - text: "Never "
+    start_ms: 51662
+    end_ms: 51894
+  - text: "gonna "
+    start_ms: 51894
+    end_ms: 52179
+  - text: "make "
+    start_ms: 52179
+    end_ms: 52562
+  - text: "you "
+    start_ms: 52562
+    end_ms: 52928
+  - text: "cry "
+    start_ms: 52928
+    end_ms: 53630
+- text: "Never gonna say goodbye "
+  start_ms: 53780
+  end_ms: 55809
+  words:
+  - text: "Never "
+    start_ms: 53780
+    end_ms: 54029
+  - text: "gonna "
+    start_ms: 54029
+    end_ms: 54282
+  - text: "say "
+    start_ms: 54282
+    end_ms: 54816
+  - text: "goodbye "
+    start_ms: 54816
+    end_ms: 55809
+- text: "Never gonna tell a lie and hurt you "
+  start_ms: 55865
+  end_ms: 59843
+  words:
+  - text: "Never "
+    start_ms: 55865
+    end_ms: 56115
+  - text: "gonna "
+    start_ms: 56115
+    end_ms: 56382
+  - text: "tell "
+    start_ms: 56382
+    end_ms: 56916
+  - text: "a "
+    start_ms: 56916
+    end_ms: 57183
+  - text: "lie "
+    start_ms: 57183
+    end_ms: 57984
+  - text: "and "
+    start_ms: 58268
+    end_ms: 58501
+  - text: "hurt "
+    start_ms: 58501
+    end_ms: 59035
+  - text: "you "
+    start_ms: 59035
+    end_ms: 59843
+- text: "We've known each other for so long "
+  start_ms: 60902
+  end_ms: 64900
+  words:
+  - text: "We've "
+    start_ms: 60902
+    end_ms: 61169
+  - text: "known "
+    start_ms: 61169
+    end_ms: 61436
+  - text: "each "
+    start_ms: 61436
+    end_ms: 61689
+  - text: "other "
+    start_ms: 61689
+    end_ms: 62395
+  - text: "for "
+    start_ms: 63003
+    end_ms: 63288
+  - text: "so "
+    start_ms: 63288
+    end_ms: 63537
+  - text: "long "
+    start_ms: 63537
+    end_ms: 64900
+- text: "Your heart's been aching but, you're too shy to say it "
+  start_ms: 65159
+  end_ms: 69204
+  words:
+  - text: "Your "
+    start_ms: 65159
+    end_ms: 65426
+  - text: "heart's "
+    start_ms: 65426
+    end_ms: 65690
+  - text: "been "
+    start_ms: 65690
+    end_ms: 65957
+  - text: "aching "
+    start_ms: 65957
+    end_ms: 66459
+  - text: "but, "
+    start_ms: 66459
+    end_ms: 67074
+  - text: "you're "
+    start_ms: 67275
+    end_ms: 67527
+  - text: "too "
+    start_ms: 67527
+    end_ms: 67777
+  - text: "shy "
+    start_ms: 67777
+    end_ms: 68325
+  - text: "to "
+    start_ms: 68325
+    end_ms: 68578
+  - text: "say "
+    start_ms: 68578
+    end_ms: 68810
+  - text: "it "
+    start_ms: 68810
+    end_ms: 69204
+- text: "Inside we both know what's been goin' on "
+  start_ms: 69377
+  end_ms: 73066
+  words:
+  - text: "Inside "
+    start_ms: 69377
+    end_ms: 69894
+  - text: "we "
+    start_ms: 69894
+    end_ms: 70161
+  - text: "both "
+    start_ms: 70161
+    end_ms: 70428
+  - text: "know "
+    start_ms: 70428
+    end_ms: 70695
+  - text: "what's "
+    start_ms: 70695
+    end_ms: 70944
+  - text: "been "
+    start_ms: 70944
+    end_ms: 71263
+  - text: "goin' "
+    start_ms: 71485
+    end_ms: 72001
+  - text: "on "
+    start_ms: 72001
+    end_ms: 73066
+- text: "We know the game and we're gonna play it "
+  start_ms: 73636
+  end_ms: 77287
+  words:
+  - text: "We "
+    start_ms: 73636
+    end_ms: 73886
+  - text: "know "
+    start_ms: 73886
+    end_ms: 74153
+  - text: "the "
+    start_ms: 74153
+    end_ms: 74403
+  - text: "game "
+    start_ms: 74403
+    end_ms: 74652
+  - text: "and "
+    start_ms: 74652
+    end_ms: 74937
+  - text: "we're "
+    start_ms: 74937
+    end_ms: 75436
+  - text: "gonna "
+    start_ms: 75720
+    end_ms: 76220
+  - text: "play "
+    start_ms: 76220
+    end_ms: 76739
+  - text: "it "
+    start_ms: 76739
+    end_ms: 77287
+- text: "And if you ask me how I'm feelin' "
+  start_ms: 77591
+  end_ms: 82386
+  words:
+  - text: "And "
+    start_ms: 77591
+    end_ms: 78891
+  - text: "if "
+    start_ms: 78891
+    end_ms: 79158
+  - text: "you "
+    start_ms: 79158
+    end_ms: 79408
+  - text: "ask "
+    start_ms: 79408
+    end_ms: 79957
+  - text: "me "
+    start_ms: 79957
+    end_ms: 80209
+  - text: "how "
+    start_ms: 80209
+    end_ms: 80476
+  - text: "I'm "
+    start_ms: 80476
+    end_ms: 80740
+  - text: feel
+    start_ms: 80740
+    end_ms: 81274
+  - text: "in' "
+    start_ms: 81274
+    end_ms: 82386
+- text: "Don't tell me you're too blind to see "
+  start_ms: 82629
+  end_ms: 85230
+  words:
+  - text: "Don't "
+    start_ms: 82629
+    end_ms: 82879
+  - text: "tell "
+    start_ms: 82879
+    end_ms: 83131
+  - text: "me "
+    start_ms: 83131
+    end_ms: 83398
+  - text: "you're "
+    start_ms: 83398
+    end_ms: 83665
+  - text: "too "
+    start_ms: 83665
+    end_ms: 83965
+  - text: "blind "
+    start_ms: 84197
+    end_ms: 84464
+  - text: "to "
+    start_ms: 84464
+    end_ms: 84716
+  - text: "see "
+    start_ms: 84716
+    end_ms: 85230
+- text: "Never gonna give you up "
+  start_ms: 85535
+  end_ms: 87461
+  words:
+  - text: "Never "
+    start_ms: 85535
+    end_ms: 85770
+  - text: "gonna "
+    start_ms: 85770
+    end_ms: 86034
+  - text: "give "
+    start_ms: 86034
+    end_ms: 86434
+  - text: "you "
+    start_ms: 86434
+    end_ms: 86803
+  - text: "up "
+    start_ms: 86803
+    end_ms: 87461
+- text: "Never gonna let you down "
+  start_ms: 87655
+  end_ms: 89703
+  words:
+  - text: "Never "
+    start_ms: 87655
+    end_ms: 87905
+  - text: "gonna "
+    start_ms: 87905
+    end_ms: 88189
+  - text: "let "
+    start_ms: 88189
+    end_ms: 88572
+  - text: "you "
+    start_ms: 88572
+    end_ms: 88938
+  - text: "down "
+    start_ms: 88938
+    end_ms: 89703
+- text: "Never gonna run around and desert you "
+  start_ms: 89772
+  end_ms: 93408
+  words:
+  - text: "Never "
+    start_ms: 89772
+    end_ms: 90039
+  - text: "gonna "
+    start_ms: 90039
+    end_ms: 90306
+  - text: "run "
+    start_ms: 90306
+    end_ms: 90791
+  - text: "around "
+    start_ms: 90791
+    end_ms: 91557
+  - text: "and "
+    start_ms: 91557
+    end_ms: 91974
+  - text: "desert "
+    start_ms: 92126
+    end_ms: 92910
+  - text: "you "
+    start_ms: 92910
+    end_ms: 93408
+- text: "Never gonna make you cry "
+  start_ms: 94012
+  end_ms: 95886
+  words:
+  - text: "Never "
+    start_ms: 94012
+    end_ms: 94261
+  - text: "gonna "
+    start_ms: 94261
+    end_ms: 94546
+  - text: "make "
+    start_ms: 94546
+    end_ms: 94912
+  - text: "you "
+    start_ms: 94912
+    end_ms: 95280
+  - text: "cry "
+    start_ms: 95280
+    end_ms: 95886
+- text: "Never gonna say goodbye "
+  start_ms: 96115
+  end_ms: 98130
+  words:
+  - text: "Never "
+    start_ms: 96115
+    end_ms: 96364
+  - text: "gonna "
+    start_ms: 96364
+    end_ms: 96646
+  - text: "say "
+    start_ms: 96646
+    end_ms: 97180
+  - text: "goodbye "
+    start_ms: 97180
+    end_ms: 98130
+- text: "Never gonna tell a lie and hurt you "
+  start_ms: 98218
+  end_ms: 102206
+  words:
+  - text: "Never "
+    start_ms: 98218
+    end_ms: 98467
+  - text: "gonna "
+    start_ms: 98467
+    end_ms: 98749
+  - text: "tell "
+    start_ms: 98749
+    end_ms: 99283
+  - text: "a "
+    start_ms: 99283
+    end_ms: 99568
+  - text: "lie "
+    start_ms: 99568
+    end_ms: 100369
+  - text: "and "
+    start_ms: 100636
+    end_ms: 100885
+  - text: "hurt "
+    start_ms: 100885
+    end_ms: 101384
+  - text: "you "
+    start_ms: 101384
+    end_ms: 102206
+- text: "Never gonna give you up "
+  start_ms: 102471
+  end_ms: 104409
+  words:
+  - text: "Never "
+    start_ms: 102471
+    end_ms: 102721
+  - text: "gonna "
+    start_ms: 102721
+    end_ms: 103005
+  - text: "give "
+    start_ms: 103005
+    end_ms: 103403
+  - text: "you "
+    start_ms: 103403
+    end_ms: 103789
+  - text: "up "
+    start_ms: 103789
+    end_ms: 104409
+- text: "Never gonna let you down "
+  start_ms: 104591
+  end_ms: 106572
+  words:
+  - text: "Never "
+    start_ms: 104591
+    end_ms: 104841
+  - text: "gonna "
+    start_ms: 104841
+    end_ms: 105123
+  - text: "let "
+    start_ms: 105123
+    end_ms: 105526
+  - text: "you "
+    start_ms: 105526
+    end_ms: 105857
+  - text: "down "
+    start_ms: 105857
+    end_ms: 106572
+- text: "Never gonna run around and desert you "
+  start_ms: 106677
+  end_ms: 110661
+  words:
+  - text: "Never "
+    start_ms: 106677
+    end_ms: 106959
+  - text: "gonna "
+    start_ms: 106959
+    end_ms: 107226
+  - text: "run "
+    start_ms: 107226
+    end_ms: 107777
+  - text: "around "
+    start_ms: 107777
+    end_ms: 108529
+  - text: "and "
+    start_ms: 108529
+    end_ms: 108944
+  - text: "desert "
+    start_ms: 109095
+    end_ms: 109861
+  - text: "you "
+    start_ms: 109861
+    end_ms: 110661
+- text: "Never gonna make you cry "
+  start_ms: 110946
+  end_ms: 112855
+  words:
+  - text: "Never "
+    start_ms: 110946
+    end_ms: 111196
+  - text: "gonna "
+    start_ms: 111196
+    end_ms: 111463
+  - text: "make "
+    start_ms: 111463
+    end_ms: 111846
+  - text: "you "
+    start_ms: 111846
+    end_ms: 112215
+  - text: "cry "
+    start_ms: 112215
+    end_ms: 112855
+- text: "Never gonna say goodbye "
+  start_ms: 113049
+  end_ms: 115063
+  words:
+  - text: "Never "
+    start_ms: 113049
+    end_ms: 113299
+  - text: "gonna "
+    start_ms: 113299
+    end_ms: 113580
+  - text: "say "
+    start_ms: 113580
+    end_ms: 114114
+  - text: "goodbye "
+    start_ms: 114114
+    end_ms: 115063
+- text: "Never gonna tell a lie and hurt you "
+  start_ms: 115166
+  end_ms: 119174
+  words:
+  - text: "Never "
+    start_ms: 115166
+    end_ms: 115433
+  - text: "gonna "
+    start_ms: 115433
+    end_ms: 115700
+  - text: "tell "
+    start_ms: 115700
+    end_ms: 116234
+  - text: "a "
+    start_ms: 116234
+    end_ms: 116502
+  - text: "lie "
+    start_ms: 116502
+    end_ms: 117300
+  - text: "and "
+    start_ms: 117552
+    end_ms: 117802
+  - text: "hurt "
+    start_ms: 117802
+    end_ms: 118318
+  - text: "you "
+    start_ms: 118318
+    end_ms: 119174
+- text: "Ooh-ooh, give you up "
+  start_ms: 119493
+  end_ms: 123379
+  words:
+  - text: Ooh-
+    start_ms: 119493
+    end_ms: 119925
+  - text: "ooh, "
+    start_ms: 119925
+    end_ms: 122044
+  - text: "give "
+    start_ms: 122061
+    end_ms: 122476
+  - text: "you "
+    start_ms: 122476
+    end_ms: 122810
+  - text: "up "
+    start_ms: 122810
+    end_ms: 123379
+- text: "Ooh-ooh, give you up "
+  start_ms: 123684
+  end_ms: 127682
+  words:
+  - text: Ooh-
+    start_ms: 123684
+    end_ms: 124166
+  - text: "ooh, "
+    start_ms: 124166
+    end_ms: 126212
+  - text: "give "
+    start_ms: 126302
+    end_ms: 126703
+  - text: "you "
+    start_ms: 126703
+    end_ms: 127054
+  - text: "up "
+    start_ms: 127054
+    end_ms: 127682
+- text: "Never gonna give, never gonna give "
+  start_ms: 128681
+  end_ms: 130351
+  words:
+  - text: "Never "
+    start_ms: 128681
+    end_ms: 128913
+  - text: "gonna "
+    start_ms: 128913
+    end_ms: 129180
+  - text: "give, "
+    start_ms: 129180
+    end_ms: 129422
+  - text: "never "
+    start_ms: 129447
+    end_ms: 129714
+  - text: "gonna "
+    start_ms: 129714
+    end_ms: 129964
+  - text: "give "
+    start_ms: 129964
+    end_ms: 130351
+- text: "(Ooh-ooh, give you up) "
+  start_ms: 127887
+  end_ms: 131865
+  words:
+  - text: (Ooh-
+    start_ms: 127887
+    end_ms: 128407
+  - text: "ooh, "
+    start_ms: 128407
+    end_ms: 130452
+  - text: "give "
+    start_ms: 130500
+    end_ms: 130917
+  - text: "you "
+    start_ms: 130917
+    end_ms: 131283
+  - text: "up) "
+    start_ms: 131283
+    end_ms: 131865
+- text: "Never gonna give, never gonna give "
+  start_ms: 132907
+  end_ms: 134631
+  words:
+  - text: "Never "
+    start_ms: 132907
+    end_ms: 133174
+  - text: "gonna "
+    start_ms: 133174
+    end_ms: 133424
+  - text: "give, "
+    start_ms: 133424
+    end_ms: 133691
+  - text: "never "
+    start_ms: 133691
+    end_ms: 133958
+  - text: "gonna "
+    start_ms: 133958
+    end_ms: 134207
+  - text: "give "
+    start_ms: 134207
+    end_ms: 134631
+- text: "(Ooh-ooh, give you up) "
+  start_ms: 132151
+  end_ms: 136111
+  words:
+  - text: (Ooh-
+    start_ms: 132151
+    end_ms: 132618
+  - text: "ooh, "
+    start_ms: 132618
+    end_ms: 134730
+  - text: "give "
+    start_ms: 134769
+    end_ms: 135152
+  - text: "you "
+    start_ms: 135152
+    end_ms: 135520
+  - text: "up) "
+    start_ms: 135520
+    end_ms: 136111
+- text: "We've known each other for so long "
+  start_ms: 137156
+  end_ms: 141014
+  words:
+  - text: "We've "
+    start_ms: 137156
+    end_ms: 137406
+  - text: "known "
+    start_ms: 137406
+    end_ms: 137658
+  - text: "each "
+    start_ms: 137658
+    end_ms: 137908
+  - text: "other "
+    start_ms: 137908
+    end_ms: 138653
+  - text: "for "
+    start_ms: 139275
+    end_ms: 139510
+  - text: "so "
+    start_ms: 139510
+    end_ms: 139760
+  - text: "long "
+    start_ms: 139760
+    end_ms: 141014
+- text: "Your heart's been aching but, you're too shy to say it "
+  start_ms: 141395
+  end_ms: 145296
+  words:
+  - text: "Your "
+    start_ms: 141395
+    end_ms: 141645
+  - text: "heart's "
+    start_ms: 141645
+    end_ms: 141880
+  - text: "been "
+    start_ms: 141880
+    end_ms: 142129
+  - text: "aching "
+    start_ms: 142129
+    end_ms: 142646
+  - text: "but, "
+    start_ms: 142646
+    end_ms: 143234
+  - text: "you're "
+    start_ms: 143479
+    end_ms: 143729
+  - text: "too "
+    start_ms: 143729
+    end_ms: 143978
+  - text: "shy "
+    start_ms: 143978
+    end_ms: 144498
+  - text: "to "
+    start_ms: 144498
+    end_ms: 144762
+  - text: "say "
+    start_ms: 144762
+    end_ms: 145014
+  - text: "it "
+    start_ms: 145014
+    end_ms: 145296
+- text: "Inside we both know what's been goin' on "
+  start_ms: 145631
+  end_ms: 149274
+  words:
+  - text: "Inside "
+    start_ms: 145631
+    end_ms: 146116
+  - text: "we "
+    start_ms: 146116
+    end_ms: 146383
+  - text: "both "
+    start_ms: 146383
+    end_ms: 146633
+  - text: "know "
+    start_ms: 146633
+    end_ms: 146900
+  - text: "what's "
+    start_ms: 146900
+    end_ms: 147149
+  - text: "been "
+    start_ms: 147149
+    end_ms: 147505
+  - text: "goin' "
+    start_ms: 147715
+    end_ms: 148232
+  - text: "on "
+    start_ms: 148232
+    end_ms: 149274
+- text: "We know the game and we're gonna play it "
+  start_ms: 149885
+  end_ms: 153323
+  words:
+  - text: "We "
+    start_ms: 149885
+    end_ms: 150117
+  - text: "know "
+    start_ms: 150117
+    end_ms: 150352
+  - text: "the "
+    start_ms: 150352
+    end_ms: 150602
+  - text: "game "
+    start_ms: 150602
+    end_ms: 150869
+  - text: "and "
+    start_ms: 150869
+    end_ms: 151118
+  - text: "we're "
+    start_ms: 151118
+    end_ms: 151765
+  - text: "gonna "
+    start_ms: 151919
+    end_ms: 152453
+  - text: "play "
+    start_ms: 152453
+    end_ms: 152970
+  - text: "it "
+    start_ms: 152970
+    end_ms: 153323
+- text: "I just wanna tell you how I'm feelin' "
+  start_ms: 153822
+  end_ms: 158316
+  words:
+  - text: "I "
+    start_ms: 153822
+    end_ms: 155104
+  - text: "just "
+    start_ms: 155104
+    end_ms: 155372
+  - text: "wanna "
+    start_ms: 155372
+    end_ms: 155906
+  - text: "tell "
+    start_ms: 155906
+    end_ms: 156141
+  - text: "you "
+    start_ms: 156141
+    end_ms: 156422
+  - text: "how "
+    start_ms: 156422
+    end_ms: 156689
+  - text: "I'm "
+    start_ms: 156689
+    end_ms: 156942
+  - text: feel
+    start_ms: 156942
+    end_ms: 157508
+  - text: "in' "
+    start_ms: 157508
+    end_ms: 158316
+- text: "Gotta make you understand "
+  start_ms: 159143
+  end_ms: 161515
+  words:
+  - text: "Gotta "
+    start_ms: 159143
+    end_ms: 159610
+  - text: "make "
+    start_ms: 159610
+    end_ms: 159874
+  - text: "you "
+    start_ms: 159874
+    end_ms: 160182
+  - text: "understand "
+    start_ms: 160385
+    end_ms: 161515
+- text: "Never gonna give you up "
+  start_ms: 161736
+  end_ms: 163642
+  words:
+  - text: "Never "
+    start_ms: 161736
+    end_ms: 162003
+  - text: "gonna "
+    start_ms: 162003
+    end_ms: 162270
+  - text: "give "
+    start_ms: 162270
+    end_ms: 162671
+  - text: "you "
+    start_ms: 162671
+    end_ms: 163054
+  - text: "up "
+    start_ms: 163054
+    end_ms: 163642
+- text: "Never gonna let you down "
+  start_ms: 163871
+  end_ms: 165777
+  words:
+  - text: "Never "
+    start_ms: 163871
+    end_ms: 164123
+  - text: "gonna "
+    start_ms: 164123
+    end_ms: 164387
+  - text: "let "
+    start_ms: 164387
+    end_ms: 164805
+  - text: "you "
+    start_ms: 164805
+    end_ms: 165156
+  - text: "down "
+    start_ms: 165156
+    end_ms: 165777
+- text: "Never gonna run around and desert you "
+  start_ms: 165991
+  end_ms: 169760
+  words:
+  - text: "Never "
+    start_ms: 165991
+    end_ms: 166258
+  - text: "gonna "
+    start_ms: 166258
+    end_ms: 166525
+  - text: "run "
+    start_ms: 166525
+    end_ms: 167042
+  - text: "around "
+    start_ms: 167042
+    end_ms: 167826
+  - text: "and "
+    start_ms: 167826
+    end_ms: 168127
+  - text: "desert "
+    start_ms: 168377
+    end_ms: 169161
+  - text: "you "
+    start_ms: 169161
+    end_ms: 169760
+- text: "Never gonna make you cry "
+  start_ms: 170228
+  end_ms: 172140
+  words:
+  - text: "Never "
+    start_ms: 170228
+    end_ms: 170498
+  - text: "gonna "
+    start_ms: 170498
+    end_ms: 170765
+  - text: "make "
+    start_ms: 170765
+    end_ms: 171131
+  - text: "you "
+    start_ms: 171131
+    end_ms: 171514
+  - text: "cry "
+    start_ms: 171514
+    end_ms: 172140
+- text: "Never gonna say goodbye "
+  start_ms: 172331
+  end_ms: 174345
+  words:
+  - text: "Never "
+    start_ms: 172331
+    end_ms: 172598
+  - text: "gonna "
+    start_ms: 172598
+    end_ms: 172883
+  - text: "say "
+    start_ms: 172883
+    end_ms: 173417
+  - text: "goodbye "
+    start_ms: 173417
+    end_ms: 174345
+- text: "Never gonna tell a lie and hurt you "
+  start_ms: 174451
+  end_ms: 178434
+  words:
+  - text: "Never "
+    start_ms: 174451
+    end_ms: 174700
+  - text: "gonna "
+    start_ms: 174700
+    end_ms: 174967
+  - text: "tell "
+    start_ms: 174967
+    end_ms: 175519
+  - text: "a "
+    start_ms: 175519
+    end_ms: 175769
+  - text: "lie "
+    start_ms: 175769
+    end_ms: 176570
+  - text: "and "
+    start_ms: 176819
+    end_ms: 177086
+  - text: "hurt "
+    start_ms: 177086
+    end_ms: 177603
+  - text: "you "
+    start_ms: 177603
+    end_ms: 178434
+- text: "Never gonna give you up "
+  start_ms: 178721
+  end_ms: 180504
+  words:
+  - text: "Never "
+    start_ms: 178721
+    end_ms: 178971
+  - text: "gonna "
+    start_ms: 178971
+    end_ms: 179221
+  - text: "give "
+    start_ms: 179221
+    end_ms: 179621
+  - text: "you "
+    start_ms: 179621
+    end_ms: 179969
+  - text: "up "
+    start_ms: 179969
+    end_ms: 180504
+- text: "Never gonna let you down "
+  start_ms: 180821
+  end_ms: 182670
+  words:
+  - text: "Never "
+    start_ms: 180821
+    end_ms: 181088
+  - text: "gonna "
+    start_ms: 181088
+    end_ms: 181341
+  - text: "let "
+    start_ms: 181341
+    end_ms: 181724
+  - text: "you "
+    start_ms: 181724
+    end_ms: 182107
+  - text: "down "
+    start_ms: 182107
+    end_ms: 182670
+- text: "Never gonna run around and desert you "
+  start_ms: 182924
+  end_ms: 186769
+  words:
+  - text: "Never "
+    start_ms: 182924
+    end_ms: 183177
+  - text: "gonna "
+    start_ms: 183177
+    end_ms: 183458
+  - text: "run "
+    start_ms: 183458
+    end_ms: 183992
+  - text: "around "
+    start_ms: 183992
+    end_ms: 184776
+  - text: "and "
+    start_ms: 184776
+    end_ms: 185078
+  - text: "desert "
+    start_ms: 185327
+    end_ms: 186094
+  - text: "you "
+    start_ms: 186094
+    end_ms: 186769
+- text: "Never gonna make you cry "
+  start_ms: 187164
+  end_ms: 189059
+  words:
+  - text: "Never "
+    start_ms: 187164
+    end_ms: 187432
+  - text: "gonna "
+    start_ms: 187432
+    end_ms: 187696
+  - text: "make "
+    start_ms: 187696
+    end_ms: 188082
+  - text: "you "
+    start_ms: 188082
+    end_ms: 188465
+  - text: "cry "
+    start_ms: 188465
+    end_ms: 189059
+- text: "Never gonna say goodbye "
+  start_ms: 189282
+  end_ms: 191305
+  words:
+  - text: "Never "
+    start_ms: 189282
+    end_ms: 189535
+  - text: "gonna "
+    start_ms: 189535
+    end_ms: 189784
+  - text: "say "
+    start_ms: 189784
+    end_ms: 190318
+  - text: "goodbye "
+    start_ms: 190318
+    end_ms: 191305
+- text: "Never gonna tell a lie and hurt you "
+  start_ms: 191384
+  end_ms: 195387
+  words:
+  - text: "Never "
+    start_ms: 191384
+    end_ms: 191651
+  - text: "gonna "
+    start_ms: 191651
+    end_ms: 191901
+  - text: "tell "
+    start_ms: 191901
+    end_ms: 192452
+  - text: "a "
+    start_ms: 192452
+    end_ms: 192702
+  - text: "lie "
+    start_ms: 192702
+    end_ms: 193503
+  - text: "and "
+    start_ms: 193753
+    end_ms: 194020
+  - text: "hurt "
+    start_ms: 194020
+    end_ms: 194536
+  - text: "you "
+    start_ms: 194536
+    end_ms: 195387
+- text: "Never gonna give you up "
+  start_ms: 195638
+  end_ms: 197452
+  words:
+  - text: "Never "
+    start_ms: 195638
+    end_ms: 195890
+  - text: "gonna "
+    start_ms: 195890
+    end_ms: 196172
+  - text: "give "
+    start_ms: 196172
+    end_ms: 196555
+  - text: "you "
+    start_ms: 196555
+    end_ms: 196924
+  - text: "up "
+    start_ms: 196924
+    end_ms: 197452
+- text: "Never gonna let you down "
+  start_ms: 197758
+  end_ms: 199667
+  words:
+  - text: "Never "
+    start_ms: 197758
+    end_ms: 197990
+  - text: "gonna "
+    start_ms: 197990
+    end_ms: 198257
+  - text: "let "
+    start_ms: 198257
+    end_ms: 198658
+  - text: "you "
+    start_ms: 198658
+    end_ms: 199058
+  - text: "down "
+    start_ms: 199058
+    end_ms: 199667
+- text: "Never gonna run around and desert you "
+  start_ms: 199857
+  end_ms: 203582
+  words:
+  - text: "Never "
+    start_ms: 199857
+    end_ms: 200110
+  - text: "gonna "
+    start_ms: 200110
+    end_ms: 200377
+  - text: "run "
+    start_ms: 200377
+    end_ms: 200926
+  - text: "around "
+    start_ms: 200926
+    end_ms: 201677
+  - text: "and "
+    start_ms: 201677
+    end_ms: 202029
+  - text: "desert "
+    start_ms: 202243
+    end_ms: 203012
+  - text: "you "
+    start_ms: 203012
+    end_ms: 203582
+- text: "Never gonna make you cry "
+  start_ms: 204115
+  end_ms: 205988
+  words:
+  - text: "Never "
+    start_ms: 204115
+    end_ms: 204347
+  - text: "gonna "
+    start_ms: 204347
+    end_ms: 204614
+  - text: "make "
+    start_ms: 204614
+    end_ms: 205015
+  - text: "you "
+    start_ms: 205015
+    end_ms: 205384
+  - text: "cry "
+    start_ms: 205384
+    end_ms: 205988
+- text: "Never gonna say goodbye "
+  start_ms: 206232
+  end_ms: 208212
+  words:
+  - text: "Never "
+    start_ms: 206232
+    end_ms: 206482
+  - text: "gonna "
+    start_ms: 206482
+    end_ms: 206784
+  - text: "say "
+    start_ms: 206784
+    end_ms: 207251
+  - text: "goodbye "
+    start_ms: 207251
+    end_ms: 208212
+- text: "Never gonna tell a lie and hurt "
+  start_ms: 208336
+  end_ms: 211480
+  words:
+  - text: "Never "
+    start_ms: 208336
+    end_ms: 208618
+  - text: "gonna "
+    start_ms: 208618
+    end_ms: 208870
+  - text: "tell "
+    start_ms: 208870
+    end_ms: 209419
+  - text: "a "
+    start_ms: 209419
+    end_ms: 209671
+  - text: "lie "
+    start_ms: 209671
+    end_ms: 210456
+  - text: "and "
+    start_ms: 210719
+    end_ms: 211003
+  - text: "hurt "
+    start_ms: 211003
+    end_ms: 211480

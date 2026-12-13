@@ -1,0 +1,66 @@
+{
+    "max-width": {
+        "type": "spinbutton",
+        "default": 450,
+        "min": 100,
+        "max": 1200,
+        "step": 10,
+        "units": "px",
+        "description": "Maximum lyric width",
+        "tooltip": "Maximum horizontal width in pixels before scrolling or truncating"
+    },
+    "sung-color": {
+        "type": "colorchooser",
+        "default": "rgb(255,255,255)",
+        "description": "Sung text color",
+        "tooltip": "Color for the already-sung portion of the lyric line"
+    },
+    "unsung-color": {
+        "type": "colorchooser",
+        "default": "rgba(255,255,255,0.45)",
+        "description": "Unsung text color",
+        "tooltip": "Color for the upcoming portion of the lyric line"
+    },
+    "animation-ms": {
+        "type": "spinbutton",
+        "default": 280,
+        "min": 0,
+        "max": 1000,
+        "step": 20,
+        "units": "ms",
+        "description": "Line transition duration",
+        "tooltip": "Duration of the slide and width animation between lyric lines (0 disables animation)"
+    },
+    "overflow-mode": {
+        "type": "combobox",
+        "default": "marquee",
+        "description": "Long line behavior",
+        "options": {
+            "Marquee scroll": "marquee",
+            "Truncate with ellipsis": "truncate"
+        },
+        "tooltip": "How to display lyric lines wider than the maximum width"
+    },
+    "hide-when-paused": {
+        "type": "switch",
+        "default": true,
+        "description": "Hide when paused",
+        "tooltip": "Fade out and hide the applet while playback is paused"
+    },
+    "font-size": {
+        "type": "spinbutton",
+        "default": 0,
+        "min": 0,
+        "max": 48,
+        "step": 1,
+        "units": "pt",
+        "description": "Font size (0 = theme default)",
+        "tooltip": "Custom font size in points, or 0 to use the panel theme default"
+    },
+    "bold": {
+        "type": "switch",
+        "default": true,
+        "description": "Bold text",
+        "tooltip": "Render lyric lines in bold weight"
+    }
+}

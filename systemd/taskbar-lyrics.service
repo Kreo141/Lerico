@@ -1,0 +1,16 @@
+[Unit]
+Description=Taskbar Lyrics daemon (MPRIS synced lyrics for the Cinnamon panel)
+After=dbus.socket
+
+[Service]
+Type=dbus
+BusName=org.taskbarlyrics.Daemon
+WorkingDirectory=%h/.local/share/taskbar-lyrics
+Environment=PYTHONPATH=%h/.local/share/taskbar-lyrics
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m taskbar_lyrics
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

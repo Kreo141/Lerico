@@ -1,0 +1,12 @@
+.taskbar-lyrics-box {
+    padding: 0 6px;
+}
+
+.taskbar-lyrics-label {
+    padding: 0 2px;
+}
+
+.taskbar-lyrics-placeholder {
+    padding: 0 4px;
+    font-style: italic;
+}
