@@ -97,13 +97,28 @@
     padding: 8px 10px;
     border-radius: 10px;
     background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
     color: rgba(255, 255, 255, 0.45);
     font-size: 15px;
     text-align: left;
 }
 
+.taskbar-lyrics-row:focus,
+.taskbar-lyrics-row:active,
+.taskbar-lyrics-row:checked {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}
+
 .taskbar-lyrics-row:hover {
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.06);
+    background-image: none;
+    border: none;
+    box-shadow: none;
 }
 
 .taskbar-lyrics-row-past {
@@ -112,15 +127,33 @@
     color: rgba(255, 255, 255, 0.30);
 }
 
+.taskbar-lyrics-row-past:hover,
+.taskbar-lyrics-row-past:focus,
+.taskbar-lyrics-row-past:active {
+    color: rgba(255, 255, 255, 0.55);
+}
+
 .taskbar-lyrics-row-upcoming {
     font-size: 15px;
     font-weight: normal;
     color: rgba(255, 255, 255, 0.45);
 }
 
+.taskbar-lyrics-row-upcoming:hover,
+.taskbar-lyrics-row-upcoming:focus,
+.taskbar-lyrics-row-upcoming:active {
+    color: rgba(255, 255, 255, 0.72);
+}
+
 .taskbar-lyrics-row-active {
     font-size: 19px;
     font-weight: bold;
+    color: #ffffff;
+}
+
+.taskbar-lyrics-row-active:hover,
+.taskbar-lyrics-row-active:focus,
+.taskbar-lyrics-row-active:active {
     color: #ffffff;
 }
 

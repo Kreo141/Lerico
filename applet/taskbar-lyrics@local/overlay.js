@@ -99,11 +99,34 @@ class LyricsOverlay {
             return Clutter.EVENT_PROPAGATE;
         });
 
-        this._leaveSignalId = this.actor.connect('leave-event', () => {
+        this._leaveSignalId = this.actor.connect('leave-event', (_actor, event) => {
             if (!this._destroyed && this._onLeave) {
+                if (event && typeof event.get_related === 'function') {
+                    const related = event.get_related();
+                    if (related && (related === this.actor ||
+                        (typeof this.actor.contains === 'function' && this.actor.contains(related)))) {
+                        return Clutter.EVENT_PROPAGATE;
+                    }
+                }
+                if (this.actor.hover) {
+                    return Clutter.EVENT_PROPAGATE;
+                }
                 this._onLeave();
             }
             return Clutter.EVENT_PROPAGATE;
+        });
+
+        this._hoverNotifySignalId = this.actor.connect('notify::hover', () => {
+            if (this._destroyed) {
+                return;
+            }
+            if (this.actor.hover) {
+                if (this._onEnter) {
+                    this._onEnter();
+                }
+            } else if (this._onLeave) {
+                this._onLeave();
+            }
         });
 
         this._buildHeader();
@@ -112,6 +135,15 @@ class LyricsOverlay {
 
     get isOpen() {
         return this._isOpen;
+    }
+
+    containsPoint(px, py) {
+        if (this._destroyed || !this.actor || !this.actor.visible) {
+            return false;
+        }
+        const [ox, oy] = this.actor.get_transformed_position();
+        const [ow, oh] = this.actor.get_transformed_size();
+        return px >= ox && px <= ox + ow && py >= oy && py <= oy + oh;
     }
 
     _buildHeader() {
@@ -238,6 +270,8 @@ class LyricsOverlay {
         this._fadeTop = new St.Widget({
             style_class: 'taskbar-lyrics-fade-top',
             x_expand: true,
+            y_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
             y_align: Clutter.ActorAlign.START,
             reactive: false,
         });
@@ -245,6 +279,8 @@ class LyricsOverlay {
         this._fadeBottom = new St.Widget({
             style_class: 'taskbar-lyrics-fade-bottom',
             x_expand: true,
+            y_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
             y_align: Clutter.ActorAlign.END,
             reactive: false,
         });
@@ -864,6 +900,10 @@ class LyricsOverlay {
         if (this._leaveSignalId > 0 && this.actor) {
             this.actor.disconnect(this._leaveSignalId);
             this._leaveSignalId = 0;
+        }
+        if (this._hoverNotifySignalId > 0 && this.actor) {
+            this.actor.disconnect(this._hoverNotifySignalId);
+            this._hoverNotifySignalId = 0;
         }
         if (this._scrollSignalId > 0 && this._scrollView) {
             this._scrollView.disconnect(this._scrollSignalId);

@@ -318,6 +318,24 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this._scheduleCloseIfUnhovered();
     }
 
+    _isPointerInsideBridge() {
+        if (typeof global.get_pointer !== 'function') {
+            return false;
+        }
+        const [px, py] = global.get_pointer();
+        if (this.actor && this.actor.visible) {
+            const [ax, ay] = this.actor.get_transformed_position();
+            const [aw, ah] = this.actor.get_transformed_size();
+            if (px >= ax && px <= ax + aw && py >= ay && py <= ay + ah) {
+                return true;
+            }
+        }
+        if (this._overlay && typeof this._overlay.containsPoint === 'function' && this._overlay.containsPoint(px, py)) {
+            return true;
+        }
+        return false;
+    }
+
     _scheduleCloseIfUnhovered() {
         if (!this._appletHovered && !this._overlayHovered) {
             this._cancelHoverOpenTimer();
@@ -326,10 +344,19 @@ class TaskbarLyricsApplet extends Applet.Applet {
                     GLib.PRIORITY_DEFAULT,
                     HOVER_CLOSE_DELAY_MS,
                     () => {
-                        this._hoverCloseTimerId = 0;
-                        if (!this._destroyed && !this._appletHovered && !this._overlayHovered && this._overlayOpen) {
-                            this._closeOverlay();
+                        if (this._destroyed) {
+                            this._hoverCloseTimerId = 0;
+                            return GLib.SOURCE_REMOVE;
                         }
+                        if (!this._appletHovered && !this._overlayHovered && this._overlayOpen) {
+                            if (this._isPointerInsideBridge()) {
+                                return GLib.SOURCE_CONTINUE;
+                            }
+                            this._hoverCloseTimerId = 0;
+                            this._closeOverlay();
+                            return GLib.SOURCE_REMOVE;
+                        }
+                        this._hoverCloseTimerId = 0;
                         return GLib.SOURCE_REMOVE;
                     }
                 );
