@@ -190,6 +190,37 @@ lines:
         # 1 out of 2 non-empty lines has words -> 50% -> word_synced True
         self.assertTrue(res.word_synced)
 
+    def test_bom_prefixed_lrc_offset_and_first_line(self) -> None:
+        with_offset = parse_lrc("\ufeff[offset:1000]\n[00:05.00]Line 1\n[00:10.00]Line 2\n")
+        self._assert_invariants(with_offset)
+        self.assertEqual([(ln.start, ln.text) for ln in with_offset.lines], [(4.0, "Line 1"), (9.0, "Line 2")])
+
+        first_line = parse_lrc("\ufeff[00:01.00]First\n[00:02.00]Second\n")
+        self._assert_invariants(first_line)
+        self.assertEqual([(ln.start, ln.text) for ln in first_line.lines], [(1.0, "First"), (2.0, "Second")])
+
+    def test_bom_prefixed_yrc_and_krc(self) -> None:
+        yrc = parse_yrc("\ufeff[1000,500](1000,500,0)Hello\n[2000,500](2000,500,0)World\n")
+        self._assert_invariants(yrc)
+        self.assertEqual([(ln.start, ln.text) for ln in yrc.lines], [(1.0, "Hello"), (2.0, "World")])
+
+        krc = parse_krc("\ufeff[1000,500]<0,500,0>Hello\n[2000,500]<0,500,0>World\n")
+        self._assert_invariants(krc)
+        self.assertEqual([(ln.start, ln.text) for ln in krc.lines], [(1.0, "Hello"), (2.0, "World")])
+
+    @unittest.skipUnless(HAVE_YAML, "PyYAML not available")
+    def test_parse_lyricsfile_rejects_non_finite(self) -> None:
+        samples = [
+            "lines:\n  - start_ms: .nan\n    text: hi\n",
+            "lines:\n  - start_ms: .inf\n    text: hi\n",
+            "lines:\n  - start_ms: -.inf\n    text: hi\n",
+            "lines:\n  - start_ms: 1000\n    end_ms: .inf\n    text: hi\n",
+            "lines:\n  - start_ms: 1000\n    text: hi\n    words:\n      - start_ms: .nan\n        text: hi\n",
+            "lines:\n  - start_ms: 1000\n    text: hi\n    words:\n      - start_ms: 1000\n        end_ms: .inf\n        text: hi\n",
+        ]
+        for sample in samples:
+            self.assertIsNone(parse_lyricsfile(sample))
+
 
 if __name__ == "__main__":
     unittest.main()

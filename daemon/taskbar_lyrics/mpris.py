@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import logging
+import math
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set
 
@@ -328,7 +329,8 @@ class MprisWatcher:
 
         if "Rate" in props:
             try:
-                info.rate = float(props["Rate"])
+                rate = float(props["Rate"])
+                info.rate = rate if math.isfinite(rate) else 1.0
             except (TypeError, ValueError):
                 info.rate = 1.0
             changed_keys.add("Rate")
@@ -379,7 +381,8 @@ class MprisWatcher:
 
         if "Rate" in changed:
             try:
-                info.rate = float(changed["Rate"])
+                rate = float(changed["Rate"])
+                info.rate = rate if math.isfinite(rate) else 1.0
             except (TypeError, ValueError):
                 pass
             changed_keys.add("Rate")

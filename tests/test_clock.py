@@ -1,3 +1,5 @@
+import json
+import math
 import unittest
 
 from taskbar_lyrics.clock import PlaybackClock
@@ -45,6 +47,34 @@ class TestPlaybackClock(unittest.TestCase):
         self.assertTrue(clock.correct(14.5))
         self.assertEqual(clock.anchor(), (14.5, 54.0))
         self.assertAlmostEqual(clock.position(), 14.5, places=6)
+
+    def test_non_finite_inputs_sanitized(self) -> None:
+        now = [10.0]
+        clock = PlaybackClock(now=lambda: now[0], length=float("nan"))
+        self.assertEqual(clock.length, 0.0)
+
+        clock.set(12.0, playing=True, rate=1.5, length=100.0)
+        clock.set(float("nan"), playing=True, rate=float("nan"), length=float("inf"))
+        self.assertEqual(clock.length, 0.0)
+        self.assertEqual(clock.rate, 1.0)
+        self.assertTrue(math.isfinite(clock.position()))
+        self.assertAlmostEqual(clock.position(), 12.0, places=6)
+
+        clock.set(float("inf"), playing=False, rate=float("-inf"))
+        self.assertEqual(clock.rate, 1.0)
+        self.assertTrue(math.isfinite(clock.position()))
+        self.assertAlmostEqual(clock.position(), 12.0, places=6)
+
+        anchor_pos, anchor_mono = clock.anchor()
+        serialized = json.dumps(
+            {"pos": clock.position(), "anchor_pos": anchor_pos, "anchor_mono": anchor_mono, "rate": clock.rate},
+            allow_nan=False,
+        )
+        self.assertIn('"pos": 12.0', serialized)
+
+        self.assertFalse(clock.correct(float("nan")))
+        self.assertFalse(clock.correct(float("inf")))
+        self.assertAlmostEqual(clock.position(), 12.0, places=6)
 
 
 if __name__ == "__main__":

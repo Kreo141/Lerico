@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import math
 import re
 import zlib
 from typing import List, Optional, Tuple, Union
@@ -99,6 +100,7 @@ def parse_lrc(text: str, provider: str = "") -> Lyrics:
     """Parse standard or enhanced A2 LRC text into a Lyrics object."""
     if not text:
         return Lyrics(lines=[], provider=provider, word_synced=False)
+    text = text.lstrip("\ufeff")
 
     raw_lines = text.splitlines()
     offset_ms = 0
@@ -180,6 +182,13 @@ def _recover_yaml_bool_word(raw_val: object, line_text: str, cursor: int) -> str
     return "on" if raw_val else "no"
 
 
+def _finite_ms_to_s(raw: object) -> float:
+    val = float(raw) / 1000.0  # type: ignore[arg-type]
+    if not math.isfinite(val):
+        raise ValueError("non-finite timestamp")
+    return val
+
+
 def parse_lyricsfile(yaml_text: str, provider: str = "lrclib") -> Optional[Lyrics]:
     """Parse LRCLIB YAML lyricsfile format into Lyrics, or None if unavailable/malformed."""
     if yaml is None or not yaml_text or not isinstance(yaml_text, str):
@@ -211,7 +220,7 @@ def parse_lyricsfile(yaml_text: str, provider: str = "lrclib") -> Optional[Lyric
         if not isinstance(item, dict) or "start_ms" not in item:
             return None
         try:
-            start = max(0.0, float(item["start_ms"]) / 1000.0)
+            start = max(0.0, _finite_ms_to_s(item["start_ms"]))
         except (TypeError, ValueError):
             return None
 
@@ -219,7 +228,7 @@ def parse_lyricsfile(yaml_text: str, provider: str = "lrclib") -> Optional[Lyric
         end: Optional[float] = None
         if raw_end is not None:
             try:
-                end = max(start, float(raw_end) / 1000.0)
+                end = max(start, _finite_ms_to_s(raw_end))
             except (TypeError, ValueError):
                 return None
 
@@ -239,13 +248,13 @@ def parse_lyricsfile(yaml_text: str, provider: str = "lrclib") -> Optional[Lyric
                 if not isinstance(w_item, dict) or "start_ms" not in w_item:
                     return None
                 try:
-                    w_start = max(0.0, float(w_item["start_ms"]) / 1000.0)
+                    w_start = max(0.0, _finite_ms_to_s(w_item["start_ms"]))
                 except (TypeError, ValueError):
                     return None
                 w_end_raw = w_item.get("end_ms")
                 if w_end_raw is not None:
                     try:
-                        w_end = max(w_start, float(w_end_raw) / 1000.0)
+                        w_end = max(w_start, _finite_ms_to_s(w_end_raw))
                     except (TypeError, ValueError):
                         return None
                 else:
@@ -307,6 +316,7 @@ def _parse_timed_word_format(
     """Shared parser for YRC (absolute ms words) and KRC (relative ms words)."""
     if not text:
         return Lyrics(lines=[], provider=provider, word_synced=False)
+    text = text.lstrip("\ufeff")
 
     raw_lines = text.splitlines()
     offset_ms = 0

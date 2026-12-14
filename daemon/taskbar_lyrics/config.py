@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 import logging
+import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
@@ -69,6 +70,8 @@ def load_config(path: Optional[Union[str, Path]] = None) -> Config:
         offset_ms = float(raw.get("offset_ms", DEFAULT_CONFIG["offset_ms"]))
     except (TypeError, ValueError):
         offset_ms = float(DEFAULT_CONFIG["offset_ms"])
+    if not math.isfinite(offset_ms):
+        offset_ms = float(DEFAULT_CONFIG["offset_ms"])
 
     try:
         negative_ttl_hours = float(
@@ -76,10 +79,14 @@ def load_config(path: Optional[Union[str, Path]] = None) -> Config:
         )
     except (TypeError, ValueError):
         negative_ttl_hours = float(DEFAULT_CONFIG["negative_ttl_hours"])
+    if not math.isfinite(negative_ttl_hours):
+        negative_ttl_hours = float(DEFAULT_CONFIG["negative_ttl_hours"])
 
     try:
         fetch_timeout = float(raw.get("fetch_timeout", DEFAULT_CONFIG["fetch_timeout"]))
     except (TypeError, ValueError):
+        fetch_timeout = float(DEFAULT_CONFIG["fetch_timeout"])
+    if not math.isfinite(fetch_timeout):
         fetch_timeout = float(DEFAULT_CONFIG["fetch_timeout"])
 
     providers = _coerce_str_list(raw.get("providers"), DEFAULT_PROVIDERS)

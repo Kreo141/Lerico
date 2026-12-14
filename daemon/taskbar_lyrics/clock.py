@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+import math
 import time
 from typing import Callable, Optional, Tuple
+
+
+def _finite(value: float, default: float) -> float:
+    v = float(value)
+    return v if math.isfinite(v) else default
 
 
 class PlaybackClock:
@@ -11,7 +17,7 @@ class PlaybackClock:
 
     def __init__(self, now: Callable[[], float] = time.monotonic, length: float = 0.0) -> None:
         self._now = now
-        self._length = max(0.0, float(length))
+        self._length = max(0.0, _finite(length, 0.0))
         self._anchor_pos = 0.0
         self._anchor_mono = float(self._now())
         self._playing = False
@@ -31,7 +37,7 @@ class PlaybackClock:
 
     def set_length(self, length: float) -> None:
         """Update track length (seconds; 0 means unknown/unbounded upper end)."""
-        self._length = max(0.0, float(length))
+        self._length = max(0.0, _finite(length, 0.0))
         self._anchor_pos = self._clamp(self._anchor_pos)
 
     def _clamp(self, pos: float) -> float:
@@ -48,14 +54,18 @@ class PlaybackClock:
         rate: float = 1.0,
         length: Optional[float] = None,
     ) -> None:
-        """Reset the clock anchor to position at the current monotonic timestamp."""
+        """Reset the clock anchor to position at the current monotonic timestamp.
+
+        Non-finite length/rate fall back to 0.0/1.0; non-finite position retains
+        the previous anchor position (re-clamped to length).
+        """
         if length is not None:
-            self._length = max(0.0, float(length))
+            self._length = max(0.0, _finite(length, 0.0))
         mono = float(self._now())
-        self._anchor_pos = self._clamp(float(position))
+        self._anchor_pos = self._clamp(_finite(position, self._anchor_pos))
         self._anchor_mono = mono
         self._playing = bool(playing)
-        self._rate = float(rate)
+        self._rate = _finite(rate, 1.0)
 
     def position(self) -> float:
         """Return interpolated playback position in seconds, clamped to [0, length]."""
@@ -71,8 +81,11 @@ class PlaybackClock:
         return (self._anchor_pos, self._anchor_mono)
 
     def correct(self, sampled_pos: float) -> bool:
-        """Adopt sampled_pos only if |drift| > 0.15 s; return whether adopted."""
-        sampled = self._clamp(float(sampled_pos))
+        """Adopt sampled_pos only if finite and |drift| > 0.15 s; return whether adopted."""
+        sampled_f = float(sampled_pos)
+        if not math.isfinite(sampled_f):
+            return False
+        sampled = self._clamp(sampled_f)
         current = self.position()
         if abs(sampled - current) > self.DRIFT_THRESHOLD_S:
             self._anchor_pos = sampled
