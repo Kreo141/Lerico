@@ -19,6 +19,7 @@ const PANEL_EDIT_MODE_KEY = 'panel-edit-mode';
 const TICK_INTERVAL_MS = 33;
 const HOVER_OPEN_DELAY_MS = 120;
 const HOVER_CLOSE_DELAY_MS = 220;
+const HOVER_WATCH_INTERVAL_MS = 120;
 
 class TaskbarLyricsApplet extends Applet.Applet {
     constructor(metadata, orientation, panelHeight, instanceId) {
@@ -35,12 +36,17 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this._refetchSignalId = 0;
         this._enterSignalId = 0;
         this._leaveSignalId = 0;
+        this._appletHoverNotifySignalId = 0;
+        this._contextMenuOpenSignalId = 0;
+        this._stageCapturedEventId = 0;
 
         this._appletHovered = false;
         this._overlayHovered = false;
         this._overlayOpen = false;
         this._hoverOpenTimerId = 0;
         this._hoverCloseTimerId = 0;
+        this._hoverWatchTimerId = 0;
+        this._pendingClipWidth = null;
         this._overlay = null;
 
         this._state = null;
@@ -108,10 +114,26 @@ class TaskbarLyricsApplet extends Applet.Applet {
 
         this._enterSignalId = this.actor.connect('enter-event', () => this._onAppletEnter());
         this._leaveSignalId = this.actor.connect('leave-event', () => this._onAppletLeave());
+        this._appletHoverNotifySignalId = this.actor.connect('notify::hover', () => {
+            if (!this._destroyed && !this.actor.hover && this._appletHovered) {
+                this._appletHovered = false;
+                this._scheduleCloseIfUnhovered();
+            }
+        });
 
         this._refetchMenuItem = new PopupMenu.PopupMenuItem('Refetch lyrics');
         this._refetchSignalId = this._refetchMenuItem.connect('activate', () => this._onRefetchActivated());
         this._applet_context_menu.addMenuItem(this._refetchMenuItem);
+        if (this._applet_context_menu && typeof this._applet_context_menu.connect === 'function') {
+            this._contextMenuOpenSignalId = this._applet_context_menu.connect(
+                'open-state-changed',
+                (_menu, isOpen) => {
+                    if (!this._destroyed && isOpen) {
+                        this._dismissOverlayNow();
+                    }
+                }
+            );
+        }
 
         this._inPanelEditMode = global.settings.get_boolean(PANEL_EDIT_MODE_KEY);
         this._panelEditModeSignalId = global.settings.connect(
@@ -318,22 +340,133 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this._scheduleCloseIfUnhovered();
     }
 
+    _isPointerInsideApplet(px, py) {
+        if (!this.actor || !this.actor.visible) {
+            return false;
+        }
+        const [ax, ay] = this.actor.get_transformed_position();
+        const [aw, ah] = this.actor.get_transformed_size();
+        return px >= ax && px <= ax + aw && py >= ay && py <= ay + ah;
+    }
+
+    _isPointerInsideOverlay(px, py) {
+        return Boolean(
+            this._overlay &&
+            typeof this._overlay.containsPoint === 'function' &&
+            this._overlay.containsPoint(px, py)
+        );
+    }
+
     _isPointerInsideBridge() {
         if (typeof global.get_pointer !== 'function') {
             return false;
         }
         const [px, py] = global.get_pointer();
-        if (this.actor && this.actor.visible) {
-            const [ax, ay] = this.actor.get_transformed_position();
-            const [aw, ah] = this.actor.get_transformed_size();
-            if (px >= ax && px <= ax + aw && py >= ay && py <= ay + ah) {
-                return true;
+        return this._isPointerInsideApplet(px, py) || this._isPointerInsideOverlay(px, py);
+    }
+
+    _startHoverWatch() {
+        if (this._destroyed || this._hoverWatchTimerId > 0 || typeof global.get_pointer !== 'function') {
+            return;
+        }
+        this._hoverWatchTimerId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            HOVER_WATCH_INTERVAL_MS,
+            () => {
+                if (this._destroyed || !this._overlayOpen) {
+                    this._hoverWatchTimerId = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+                this._checkPointerHover();
+                return GLib.SOURCE_CONTINUE;
             }
+        );
+    }
+
+    _stopHoverWatch() {
+        if (this._hoverWatchTimerId > 0) {
+            GLib.source_remove(this._hoverWatchTimerId);
+            this._hoverWatchTimerId = 0;
         }
-        if (this._overlay && typeof this._overlay.containsPoint === 'function' && this._overlay.containsPoint(px, py)) {
-            return true;
+    }
+
+    _checkPointerHover() {
+        if (this._destroyed || !this._overlayOpen || typeof global.get_pointer !== 'function') {
+            return;
         }
-        return false;
+        const [px, py] = global.get_pointer();
+        const inApplet = this._isPointerInsideApplet(px, py);
+        const inOverlay = this._isPointerInsideOverlay(px, py);
+
+        if (!inApplet && this._appletHovered) {
+            if (this.actor && typeof this.actor.sync_hover === 'function') {
+                this.actor.sync_hover();
+            }
+            this._appletHovered = false;
+        }
+        if (!inOverlay && this._overlayHovered) {
+            if (this._overlay && typeof this._overlay.syncHover === 'function') {
+                this._overlay.syncHover();
+            }
+            this._overlayHovered = false;
+        }
+
+        if (inApplet || inOverlay) {
+            this._cancelHoverCloseTimer();
+        } else {
+            this._scheduleCloseIfUnhovered();
+        }
+    }
+
+    _connectStageDismiss() {
+        if (this._destroyed || this._stageCapturedEventId > 0 ||
+            !global.stage || typeof global.stage.connect !== 'function') {
+            return;
+        }
+        this._stageCapturedEventId = global.stage.connect('captured-event', (_stage, event) => {
+            if (this._destroyed || !this._overlayOpen || !event) {
+                return Clutter.EVENT_PROPAGATE;
+            }
+            const type = typeof event.type === 'function' ? event.type() : null;
+            if (Clutter.EventType &&
+                type === Clutter.EventType.KEY_PRESS &&
+                typeof event.get_key_symbol === 'function' &&
+                event.get_key_symbol() === Clutter.KEY_Escape) {
+                this._dismissOverlayNow();
+                return Clutter.EVENT_PROPAGATE;
+            }
+            if (Clutter.EventType &&
+                type === Clutter.EventType.BUTTON_PRESS &&
+                typeof event.get_coords === 'function') {
+                const [px, py] = event.get_coords();
+                if (!this._isPointerInsideApplet(px, py) && !this._isPointerInsideOverlay(px, py)) {
+                    this._dismissOverlayNow();
+                }
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+    }
+
+    _disconnectStageDismiss() {
+        if (this._stageCapturedEventId > 0 &&
+            global.stage &&
+            typeof global.stage.disconnect === 'function') {
+            global.stage.disconnect(this._stageCapturedEventId);
+            this._stageCapturedEventId = 0;
+        }
+    }
+
+    _dismissOverlayNow() {
+        this._cancelHoverTimers();
+        this._appletHovered = false;
+        this._overlayHovered = false;
+        this._closeOverlay();
+    }
+
+    on_applet_clicked(_event) {
+        if (!this._destroyed && (this._overlayOpen || this._hoverOpenTimerId > 0)) {
+            this._dismissOverlayNow();
+        }
     }
 
     _scheduleCloseIfUnhovered() {
@@ -368,11 +501,18 @@ class TaskbarLyricsApplet extends Applet.Applet {
         if (this._overlayOpen || !this._canExpandOverlay() || (!this._appletHovered && !this._overlayHovered)) {
             return;
         }
+        if (typeof global.get_pointer === 'function' && !this._isPointerInsideBridge()) {
+            this._appletHovered = false;
+            this._overlayHovered = false;
+            return;
+        }
         this._overlayOpen = true;
         if (this._overlay) {
             this._overlay.setState(this._state);
             this._overlay.expand(this.actor, this._orientation);
         }
+        this._startHoverWatch();
+        this._connectStageDismiss();
         if (this._clip) {
             this._clip.remove_all_transitions();
             this._clip.ease({
@@ -388,6 +528,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
     }
 
     _closeOverlay() {
+        this._stopHoverWatch();
+        this._disconnectStageDismiss();
+        this._cancelHoverCloseTimer();
+        this._overlayHovered = false;
         if (!this._overlayOpen) {
             return;
         }
@@ -397,6 +541,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
         }
         if (this._clip) {
             this._clip.remove_all_transitions();
+            if (this._pendingClipWidth !== null) {
+                this._clip.width = this._pendingClipWidth;
+                this._pendingClipWidth = null;
+            }
             this._clip.ease({
                 opacity: 255,
                 translation_y: 0,
@@ -869,8 +1017,14 @@ class TaskbarLyricsApplet extends Applet.Applet {
             if (this._overlayOpen) {
                 this._clip.opacity = 0;
                 this._clip.translation_y = -6;
-                this._clip.width = targetW;
+                if (this._clip.width <= 0) {
+                    this._clip.width = targetW;
+                    this._pendingClipWidth = null;
+                } else {
+                    this._pendingClipWidth = targetW;
+                }
             } else {
+                this._pendingClipWidth = null;
                 const duration = allowTransition && !wasHidden ? Math.max(0, this._animationMs) : 0;
                 if (duration > 0 && this._clip.width > 0) {
                     this._clip.ease({
@@ -964,10 +1118,13 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this._destroyed = true;
         try {
             this._stopTick();
+            this._stopHoverWatch();
+            this._disconnectStageDismiss();
             this._cancelHoverTimers();
             this._appletHovered = false;
             this._overlayHovered = false;
             this._overlayOpen = false;
+            this._pendingClipWidth = null;
 
             if (this._dbusSignalId > 0) {
                 Gio.DBus.session.signal_unsubscribe(this._dbusSignalId);
@@ -985,6 +1142,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
                 this._refetchMenuItem.disconnect(this._refetchSignalId);
                 this._refetchSignalId = 0;
             }
+            if (this._applet_context_menu && this._contextMenuOpenSignalId > 0) {
+                this._applet_context_menu.disconnect(this._contextMenuOpenSignalId);
+                this._contextMenuOpenSignalId = 0;
+            }
             if (this.settings) {
                 this.settings.finalize();
                 this.settings = null;
@@ -998,6 +1159,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
                 if (this._leaveSignalId > 0) {
                     this.actor.disconnect(this._leaveSignalId);
                     this._leaveSignalId = 0;
+                }
+                if (this._appletHoverNotifySignalId > 0) {
+                    this.actor.disconnect(this._appletHoverNotifySignalId);
+                    this._appletHoverNotifySignalId = 0;
                 }
                 this.actor.remove_all_transitions();
             }

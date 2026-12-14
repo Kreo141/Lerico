@@ -117,11 +117,13 @@ class TestDaemonIpcIntegration(unittest.TestCase):
                 _wait_for_bus_name(bus, "org.mpris.MediaPlayer2.taskbarlyricsmock", timeout=5.0)
                 _wait_for_bus_name(bus, "org.taskbarlyrics.Daemon", timeout=5.0)
 
+                from taskbar_lyrics import __version__
+
                 daemon_obj = bus.get_object(
                     "org.taskbarlyrics.Daemon", "/org/taskbarlyrics/Daemon", introspect=False
                 )
                 daemon_iface = dbus.Interface(daemon_obj, "org.taskbarlyrics.Daemon1")
-                self.assertEqual(str(daemon_iface.Ping()), "1.0.0")
+                self.assertEqual(str(daemon_iface.Ping()), __version__)
 
                 mock_obj = bus.get_object(
                     "org.mpris.MediaPlayer2.taskbarlyricsmock",

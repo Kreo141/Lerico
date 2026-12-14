@@ -69,6 +69,7 @@ class LyricsOverlay {
         this._manualScrollTimerId = 0;
         this._layoutIdleId = 0;
         this._lastSlideY = 12;
+        this._addedToChrome = false;
 
         this._state = null;
         this._lastTrackKey = null;
@@ -90,10 +91,19 @@ class LyricsOverlay {
         this.actor.set_size(this._width, this._height);
         this._applyCardStyle(true);
 
-        Main.uiGroup.add_child(this.actor);
+        if (Main.layoutManager && typeof Main.layoutManager.addChrome === 'function') {
+            Main.layoutManager.addChrome(this.actor, {
+                affectsStruts: false,
+                affectsInputRegion: true,
+                visibleInFullscreen: false,
+            });
+            this._addedToChrome = true;
+        } else {
+            Main.uiGroup.add_child(this.actor);
+        }
 
         this._enterSignalId = this.actor.connect('enter-event', () => {
-            if (!this._destroyed && this._onEnter) {
+            if (!this._destroyed && this._isOpen && this._onEnter) {
                 this._onEnter();
             }
             return Clutter.EVENT_PROPAGATE;
@@ -108,9 +118,6 @@ class LyricsOverlay {
                         return Clutter.EVENT_PROPAGATE;
                     }
                 }
-                if (this.actor.hover) {
-                    return Clutter.EVENT_PROPAGATE;
-                }
                 this._onLeave();
             }
             return Clutter.EVENT_PROPAGATE;
@@ -121,7 +128,7 @@ class LyricsOverlay {
                 return;
             }
             if (this.actor.hover) {
-                if (this._onEnter) {
+                if (this._isOpen && this._onEnter) {
                     this._onEnter();
                 }
             } else if (this._onLeave) {
@@ -144,6 +151,12 @@ class LyricsOverlay {
         const [ox, oy] = this.actor.get_transformed_position();
         const [ow, oh] = this.actor.get_transformed_size();
         return px >= ox && px <= ox + ow && py >= oy && py <= oy + oh;
+    }
+
+    syncHover() {
+        if (!this._destroyed && this.actor && typeof this.actor.sync_hover === 'function') {
+            this.actor.sync_hover();
+        }
     }
 
     _buildHeader() {
@@ -789,6 +802,7 @@ class LyricsOverlay {
         this._clearLayoutIdle();
         const wasOpen = this._isOpen;
         this._isOpen = true;
+        this.actor.reactive = true;
         this.actor.remove_all_transitions();
 
         const [ax, ay] = anchorActor.get_transformed_position();
@@ -810,7 +824,10 @@ class LyricsOverlay {
 
         this.actor.set_pivot_point(pos.pivotX, pos.pivotY);
         this.actor.set_position(pos.x, pos.y);
-        if (typeof Main.uiGroup.set_child_above_sibling === 'function') {
+        if (Main.uiGroup &&
+            typeof this.actor.get_parent === 'function' &&
+            this.actor.get_parent() === Main.uiGroup &&
+            typeof Main.uiGroup.set_child_above_sibling === 'function') {
             Main.uiGroup.set_child_above_sibling(this.actor, null);
         }
 
@@ -855,9 +872,13 @@ class LyricsOverlay {
         }
         this._isOpen = false;
         this._clearLayoutIdle();
+        this.actor.reactive = false;
         this.actor.remove_all_transitions();
 
         if (!this.actor.visible) {
+            if (typeof this.actor.set_hover === 'function') {
+                this.actor.set_hover(false);
+            }
             if (onComplete) {
                 onComplete();
             }
@@ -873,6 +894,9 @@ class LyricsOverlay {
             mode: Clutter.AnimationMode.EASE_IN_CUBIC,
             onComplete: () => {
                 if (!this._destroyed && !this._isOpen && this.actor) {
+                    if (typeof this.actor.set_hover === 'function') {
+                        this.actor.set_hover(false);
+                    }
                     this.actor.hide();
                 }
                 if (!this._destroyed && onComplete) {
@@ -912,10 +936,17 @@ class LyricsOverlay {
 
         if (this.actor) {
             this.actor.remove_all_transitions();
-            const parent = this.actor.get_parent();
-            if (parent) {
-                parent.remove_child(this.actor);
+            if (this._addedToChrome &&
+                Main.layoutManager &&
+                typeof Main.layoutManager.removeChrome === 'function') {
+                Main.layoutManager.removeChrome(this.actor);
+            } else {
+                const parent = this.actor.get_parent();
+                if (parent) {
+                    parent.remove_child(this.actor);
+                }
             }
+            this._addedToChrome = false;
             this.actor.destroy();
             this.actor = null;
         }

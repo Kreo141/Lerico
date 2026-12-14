@@ -223,6 +223,27 @@ class FakeActor {
         return [160, 40];
     }
 
+    set_size(w, h) {
+        this.width = w;
+        this.height = h;
+    }
+
+    set_pivot_point() {}
+
+    set_position() {}
+
+    set_child(child) {
+        this._children = child ? [child] : [];
+    }
+
+    destroy_all_children() {
+        this._children = [];
+    }
+
+    get_allocation_box() {
+        return { x1: 0, y1: 0, x2: this.width, y2: this.height };
+    }
+
     destroy() {
         this.destroyed = true;
     }
@@ -623,6 +644,252 @@ try {
     assert(applet.actor.signalCount('enter-event') === 0, 'removal disconnects enter-event');
     assert(applet.actor.signalCount('leave-event') === 0, 'removal disconnects leave-event');
     assert(spyInstance.destroyed === true, 'removal destroys overlay');
+}
+
+// --- Part 3: Stuck-overlay regression tests (watchdog, width freeze, contract reactivity, chrome, explicit dismiss) ---
+{
+    const timerHub = createFakeTimerHub();
+    const { mockImports, mockGlobal } = createMockEnv(timerHub);
+
+    // Extend mock env for pointer tracking, stage capture, chrome registration, and real LyricsOverlay
+    let pointerPos = [850, 1055]; // Inside applet actor [800..960, 1040..1080]
+    let appletSyncHoverCalls = 0;
+    let overlaySyncHoverCalls = 0;
+    const chromeLog = { added: [], removed: [] };
+
+    mockGlobal.get_pointer = () => [pointerPos[0], pointerPos[1]];
+    mockGlobal.stage = new FakeActor();
+
+    mockImports.gi.Clutter.EventType = {
+        KEY_PRESS: 1,
+        BUTTON_PRESS: 2,
+    };
+    mockImports.gi.Clutter.KEY_Escape = 0xff1b;
+
+    mockImports.gi.St.Align = { START: 0, MIDDLE: 1, END: 2 };
+    mockImports.gi.St.Bin = FakeActor;
+    mockImports.gi.Pango.WrapMode = { WORD: 0, CHAR: 1, WORD_CHAR: 2 };
+    mockImports.gi.GLib.PRIORITY_DEFAULT_IDLE = 200;
+    mockImports.gi.GLib.FileTest = { EXISTS: 1 };
+    mockImports.gi.GLib.file_test = () => false;
+    mockImports.gi.GLib.idle_add = (_prio, cb) => timerHub.timeoutAdd(0, 0, cb);
+
+    mockImports.ui.main.layoutManager.addChrome = (actor, params) => {
+        chromeLog.added.push({ actor, params });
+        mockImports.ui.main.uiGroup.add_child(actor);
+    };
+    mockImports.ui.main.layoutManager.removeChrome = (actor) => {
+        chromeLog.removed.push(actor);
+        mockImports.ui.main.uiGroup.remove_child(actor);
+    };
+
+    // Real LyricsOverlay with deferred contract ease so we can test brushing during closing fade
+    const overlayMod = loadOverlay(repoRoot, mockImports, highlightMod);
+    const realOverlay = new overlayMod.LyricsOverlay({ width: 380, height: 440 });
+    assert(chromeLog.added.length === 1 && chromeLog.added[0].params.affectsInputRegion === true,
+        'LyricsOverlay registers actor with Main.layoutManager.addChrome');
+
+    let brushEnters = 0;
+    let deferredContractComplete = null;
+    realOverlay._onEnter = () => { brushEnters++; };
+    realOverlay.actor.ease = (params) => {
+        realOverlay.actor.lastEase = Object.assign({}, params);
+        if (!realOverlay.isOpen && typeof params.onComplete === 'function') {
+            deferredContractComplete = params.onComplete;
+        } else if (typeof params.onComplete === 'function') {
+            params.onComplete();
+        }
+    };
+    realOverlay.actor.set_pivot_point = () => {};
+    realOverlay.actor.set_position = () => {};
+    realOverlay.actor.set_size = (w, h) => {
+        realOverlay.actor.width = w;
+        realOverlay.actor.height = h;
+    };
+    realOverlay.actor.get_parent = () => mockImports.ui.main.uiGroup;
+    realOverlay.actor.get_transformed_position = () => [700, 592];
+    realOverlay.actor.get_transformed_size = () => [380, 440];
+    realOverlay.actor.set_hover = (v) => { realOverlay.actor.hover = v; };
+    realOverlay.actor.sync_hover = () => { overlaySyncHoverCalls++; };
+
+    const anchorActor = new FakeActor();
+    realOverlay.expand(anchorActor, mockImports.gi.St.Side.BOTTOM);
+    assert(realOverlay.isOpen === true && realOverlay.actor.reactive === true,
+        'LyricsOverlay.expand sets reactive=true');
+
+    realOverlay.contract();
+    assert(realOverlay.isOpen === false && realOverlay.actor.reactive === false,
+        'LyricsOverlay.contract immediately sets reactive=false');
+    // Simulate pointer brushing the fading overlay during the 190ms contract animation
+    realOverlay.actor.emit('enter-event');
+    realOverlay.actor.hover = true;
+    realOverlay.actor.emit('notify::hover');
+    assert(brushEnters === 0, 'brushing fading overlay during contract() does not trigger onEnter');
+    if (deferredContractComplete) {
+        deferredContractComplete();
+    }
+    assert(realOverlay.actor.hover === false && realOverlay.actor.visible === false,
+        'contract() completion clears hover and hides overlay');
+
+    realOverlay.destroy();
+    assert(chromeLog.removed.length === 1, 'LyricsOverlay.destroy calls Main.layoutManager.removeChrome');
+
+    // Now test TaskbarLyricsApplet watchdog, width freeze, and explicit dismissals
+    let contextMenuOpenCb = null;
+    class BaseAppletWithMenu {
+        constructor() {
+            this.actor = new FakeActor();
+            this.actor.sync_hover = () => { appletSyncHoverCalls++; };
+            this._applet_context_menu = {
+                addMenuItem() {},
+                connect(sig, cb) {
+                    if (sig === 'open-state-changed') {
+                        contextMenuOpenCb = cb;
+                    }
+                    return 77;
+                },
+                disconnect() { contextMenuOpenCb = null; },
+            };
+        }
+        setAllowedLayout() {}
+        set_applet_tooltip() {}
+    }
+    mockImports.ui.applet.Applet = BaseAppletWithMenu;
+
+    let overlayBox = { x: 700, y: 592, w: 380, h: 440, visible: false };
+    let spy2 = null;
+    class WatchdogSpyOverlay {
+        constructor(opts) {
+            this.opts = opts;
+            this.expandCalls = 0;
+            this.contractCalls = 0;
+            this.destroyed = false;
+            spy2 = this;
+        }
+        updateOptions() {}
+        setState() {}
+        tick() {}
+        containsPoint(px, py) {
+            return overlayBox.visible &&
+                px >= overlayBox.x && px <= overlayBox.x + overlayBox.w &&
+                py >= overlayBox.y && py <= overlayBox.y + overlayBox.h;
+        }
+        syncHover() { overlaySyncHoverCalls++; }
+        expand() {
+            this.expandCalls++;
+            overlayBox.visible = true;
+        }
+        contract() {
+            this.contractCalls++;
+            overlayBox.visible = false;
+        }
+        destroy() {
+            this.destroyed = true;
+            overlayBox.visible = false;
+        }
+    }
+
+    const appletMod2 = loadApplet(repoRoot, mockImports, mockGlobal, highlightMod, { LyricsOverlay: WatchdogSpyOverlay });
+    const applet2 = appletMod2.main({ uuid: 'taskbar-lyrics@local' }, mockImports.gi.St.Side.BOTTOM, 40, 2);
+
+    let prefWidth = 240;
+    applet2._currentLabel.get_preferred_width = () => [prefWidth, prefWidth];
+
+    const baseState = {
+        version: 1,
+        status: 'Playing',
+        player: 'spotify',
+        track: { artist: 'Artist', title: 'Song', album: 'Album', length: 180.0 },
+        lyrics_status: 'found',
+        provider: 'lrclib',
+        line_index: 0,
+        line_count: 10,
+        line: { text: 'Wide lyric line here', start: 1.0, end: 5.0 },
+        position: 2.0,
+        anchor_monotonic: 0.0,
+        rate: 1.0,
+    };
+
+    applet2._applyState(baseState);
+    assert(applet2._clip.width === 240, 'initial clip width matches wide lyric line');
+
+    // 1. Open overlay with pointer inside applet
+    pointerPos = [850, 1055];
+    applet2.actor.emit('enter-event');
+    timerHub.advanceBy(120);
+    assert(applet2._overlayOpen === true && applet2._hoverWatchTimerId > 0,
+        'watchdog starts when overlay opens');
+
+    // 2. Shorter lyric line arrives while open -> width frozen until close
+    prefWidth = 40;
+    applet2._applyState(Object.assign({}, baseState, {
+        line_index: 1,
+        line: { text: 'Hi', start: 5.0, end: 8.0 },
+    }));
+    assert(applet2._clip.width === 240, 'clip width does not shrink out from under pointer while overlay is open');
+    assert(applet2._pendingClipWidth === 40, 'pending clip width recorded for close');
+
+    // 3. Move pointer away WITHOUT emitting leave-event (simulating missed crossing event)
+    pointerPos = [100, 100];
+    timerHub.advanceBy(120 + 220);
+    assert(applet2._overlayOpen === false, 'pointer watchdog closes overlay after missed leave-event');
+    assert(applet2._appletHovered === false, 'pointer watchdog clears stuck _appletHovered');
+    assert(appletSyncHoverCalls > 0, 'pointer watchdog calls actor.sync_hover()');
+    assert(applet2._clip.width === 40 && applet2._pendingClipWidth === null,
+        'pending clip width applied when overlay closes');
+    assert(applet2._hoverWatchTimerId === 0, 'watchdog stops after overlay closes');
+    assert(mockGlobal.stage.signalCount('captured-event') === 0,
+        'stage captured-event disconnected after overlay closes');
+
+    // 4. Explicit dismissal via applet click
+    pointerPos = [850, 1055];
+    applet2.actor.emit('enter-event');
+    timerHub.advanceBy(120);
+    assert(applet2._overlayOpen === true, 'overlay opens for click-dismiss test');
+    applet2.on_applet_clicked({});
+    assert(applet2._overlayOpen === false, 'clicking applet closes open overlay immediately');
+
+    // 5. Explicit dismissal via context menu open
+    applet2.actor.emit('enter-event');
+    timerHub.advanceBy(120);
+    assert(applet2._overlayOpen === true && typeof contextMenuOpenCb === 'function',
+        'overlay opens for context-menu dismiss test');
+    contextMenuOpenCb(applet2._applet_context_menu, true);
+    assert(applet2._overlayOpen === false, 'opening applet context menu closes overlay immediately');
+
+    // 6. Stage captured-event: click inside overlay keeps open, click outside or Escape closes
+    applet2.actor.emit('enter-event');
+    timerHub.advanceBy(120);
+    assert(applet2._overlayOpen === true && mockGlobal.stage.signalCount('captured-event') === 1,
+        'stage captured-event connected while overlay open');
+
+    mockGlobal.stage.emit('captured-event', {
+        type: () => mockImports.gi.Clutter.EventType.BUTTON_PRESS,
+        get_coords: () => [750, 700], // Inside overlay
+    });
+    assert(applet2._overlayOpen === true, 'clicking inside overlay does not dismiss it');
+
+    mockGlobal.stage.emit('captured-event', {
+        type: () => mockImports.gi.Clutter.EventType.BUTTON_PRESS,
+        get_coords: () => [200, 200], // Outside both
+    });
+    assert(applet2._overlayOpen === false, 'clicking outside overlay and applet dismisses overlay');
+
+    applet2.actor.emit('enter-event');
+    timerHub.advanceBy(120);
+    assert(applet2._overlayOpen === true, 'overlay opens for Escape-dismiss test');
+    mockGlobal.stage.emit('captured-event', {
+        type: () => mockImports.gi.Clutter.EventType.KEY_PRESS,
+        get_key_symbol: () => mockImports.gi.Clutter.KEY_Escape,
+    });
+    assert(applet2._overlayOpen === false, 'pressing Escape dismisses overlay');
+
+    applet2.on_applet_removed_from_panel();
+    assert(applet2._hoverWatchTimerId === 0 &&
+        applet2.actor.signalCount('notify::hover') === 0 &&
+        mockGlobal.stage.signalCount('captured-event') === 0 &&
+        contextMenuOpenCb === null,
+        'removal cleans up watchdog, notify::hover, stage capture, and context menu signals');
 }
 
 if (failures > 0) {
