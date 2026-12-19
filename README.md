@@ -1,30 +1,142 @@
-# Lerico — Taskbar Synced Lyrics for Cinnamon
+# Lerico — Synced lyrics for Cinnamon
 
-Lerico follows media playback over MPRIS/D-Bus and displays word- or line-synced lyrics in the Linux Mint Cinnamon panel. Open **Focus** to read the surrounding lyrics and jump to any line without switching windows.
+Lerico shows the current lyric in your Linux Mint Cinnamon panel. Hover over the line or click it to open **Focus**, a floating view that follows the song and lets you jump to any lyric.
 
-## Features
-- **Automatic Boot Startup:** Runs as a `systemd --user` D-Bus service (`taskbar-lyrics.service`) with `Restart=on-failure` and `WantedBy=default.target`.
-- **Event-Driven MPRIS Monitoring:** Listens to `org.mpris.MediaPlayer2.Player` (`PropertiesChanged`, `Seeked`, `NameOwnerChanged`) across Spotify, browsers, VLC, and other MPRIS players, with a smooth 30–60 Hz local monotonic clock.
-- **Synced Lyrics Fallback Chain:**
-  1. **LRCLIB** (primary) — supports word-synced YAML `lyricsfile` (`hasWordSync`) and line-synced `.lrc`.
-  2. **NetEase Cloud Music** (fallback 1) — supports word-synced `yrc` and line-synced `lrc`, with credit-line filtering.
-  3. **Kugou** (fallback 2) — supports decoded word-synced `krc` and `lrc` fallback, with credit-line filtering.
-- **Native Cinnamon Applet (`taskbar-lyrics@local`):**
-  - Displays only the current lyric line inside a clipped container.
-  - Vertical slide + fade transitions (`Clutter.Actor.ease` with `EASE_OUT_QUAD`) on line changes.
-  - Progressive Pango-markup karaoke highlighting (word-level timestamps when available, smooth time-based interpolation for line-synced `.lrc`).
-  - Automatic marquee scrolling or truncation for long lines, and auto-hide when paused/stopped or when no lyrics exist.
-- **Focus lyrics overlay**
-  - A waveform and the current lyric stay in the horizontal panel while the card is open. The card opens above a bottom panel or below a top panel.
-  - A full-width crop of cached album art fades into a dark background. The artwork accent colors the sung words and seek bar. With no artwork, the card uses a gradient and peach highlights.
-  - The larger active line follows playback. You can pin the card, browse the lyrics and seek using either the timeline or a lyric.
+![Focus above the Cinnamon panel during Low Tide. The words “We left the” are highlighted in peach in both the card and the panel.](docs/screenshots/focus.png)
 
-## Project Directory Structure
+*Lerico running in Cinnamon with the sample track “Low Tide” by Mara Vale. The cover art sets the highlight color for the lyrics and seek bar.*
+
+## Installation and removal
+
+The scripts use `/usr/bin/python3` by default, even inside a virtual environment. Make sure `python3-dbus`, `python3-gi`, `python3-yaml` and `python3-pil` are installed. You can set `TASKBAR_LYRICS_PYTHON` to use another interpreter for the scripts.
+
+### Install
+
+Run the installer from the project directory.
+
+```bash
+bash scripts/install.sh
+```
+
+The installer runs the tests, backs up your enabled applet list in `~/.cache/taskbar-lyrics/` when registering the applet, and enables `taskbar-lyrics.service` to start at login.
+
+- The daemon lives in `~/.local/share/taskbar-lyrics/`.
+- The applet lives in `~/.local/share/cinnamon/applets/taskbar-lyrics@local/`.
+- The systemd user service lives in `~/.config/systemd/user/taskbar-lyrics.service`.
+
+### Uninstall
+
+```bash
+bash scripts/uninstall.sh
+```
+
+This stops and disables the service, unregisters the applet and removes installed files. The cache in `~/.cache/taskbar-lyrics/` stays in place.
+
+## Using Focus
+
+Play a song in Spotify, VLC or a browser that supports MPRIS. When Lerico finds synced lyrics, the current line appears in the panel. Focus opens above a bottom panel or below a top panel.
+
+| Action | How to use Focus |
+| --- | --- |
+| Keep lyrics visible while you work | Click the pin in the top-right corner. Click the panel lyric to close Focus and clear the pin. |
+| Find a verse | Scroll with the mouse wheel. Hover over a line to see its timestamp, then click it to jump there. |
+| Return to the current line | Click **Now singing** or wait three seconds after scrolling. |
+| Seek to a specific time | Click or drag the seek bar. Dragging previews the time and seeks on release. The player must report a track duration. |
+
+<details>
+<summary>See Focus pinned while browsing lyrics</summary>
+
+![Pinned Focus at 1:27 with the lyric “And the tide rolled in” highlighted under the pointer at 1:35 and the Now singing button below.](docs/screenshots/browse.png)
+
+Clicking **And the tide rolled in** jumps to 1:35. Clicking **Now singing** brings the current line back into view without changing playback.
+
+</details>
+
+### Customize the applet
+
+Right-click the panel lyric and choose **Configure…**. The applet hides when playback stops or lyrics are unavailable. By default, it also hides when you pause.
+
+- **Panel** — Set the maximum lyric width (`450` px by default), choose marquee scrolling or ellipsis for long lines, and adjust the font, colors and transition speed.
+- **Focus** — Resize the card (default `380 × 440` px) or disable the overlay. Turn off **Use album colors in Focus and the panel** to use the configured colors exactly. Custom lyric colors take precedence even with album colors enabled.
+- **Placement** — Right-click the panel and enable **Panel edit mode**. Drag the `♪ Taskbar Lyrics` placeholder into position, then turn edit mode off.
+- **Missing applet** — Right-click the panel, open **Applets** and search for **Taskbar Lyrics** (`taskbar-lyrics@local`).
+- **Wrong lyrics** — Right-click the applet and choose **Refetch lyrics** to clear the current track’s cache entry and search again.
+
+<details>
+<summary>Applet settings and defaults</summary>
+
+| Setting | Default |
+| --- | --- |
+| Panel width limit (`max-width`) | 450 px |
+| Long lines (`overflow-mode`) | `marquee` |
+| Line transition (`animation-ms`) | 280 ms |
+| Font (`font-size`, `bold`) | Theme size (`0`), bold |
+| Hide when paused (`hide-when-paused`) | On |
+| Focus (`enable-hover-expand`) | On |
+| Card size (`overlay-width`, `overlay-height`) | 380 × 440 px |
+| Album colors (`accent-tint`) | On |
+| Manual colors (`sung-color`, `unsung-color`) | White and 45% opaque white |
+
+</details>
+
+## How it works
+
+The Python service follows MPRIS playback events over D-Bus. The Cinnamon applet calculates progress locally between events, so it can highlight words smoothly without sending a D-Bus message for every frame. It uses word timestamps when available and estimates progress between line timestamps otherwise.
+
+Lerico tries these providers in order by default.
+
+1. **LRCLIB** supplies word-synced YAML (`lyricsfile`) or line-synced LRC.
+2. **NetEase Cloud Music** supplies YRC or LRC.
+3. **Kugou** supplies KRC or LRC.
+
+Focus uses cached artwork from the player. If the player provides no artwork, Focus falls back to a gradient with peach highlights.
+
+## Daemon configuration
+
+To override the defaults, create `~/.config/taskbar-lyrics/config.json`.
+
+```json
+{
+  "offset_ms": 0,
+  "providers": ["lrclib", "netease", "kugou"],
+  "negative_ttl_hours": 24,
+  "ignore_players": ["playerctld"],
+  "fetch_timeout": 8
+}
+```
+
+If lyrics appear late, increase `offset_ms`. A value of `250` shows them a quarter of a second earlier. A negative value delays them. Reorder `providers` to change which service Lerico tries first.
+
+## Cache and logs
+
+- **Cache directory:** `~/.cache/taskbar-lyrics/lyrics/` (lyrics JSON) and `~/.cache/taskbar-lyrics/art/` (cached album cover artwork).
+- **Daemon logs:** `journalctl --user -u taskbar-lyrics -f`
+- **Cinnamon applet logs:** `~/.xsession-errors` or **Looking Glass** (`Alt+F2` → type `lg` → **Logs** tab)
+- **Live IPC state inspector:** `PYTHONPATH=daemon /usr/bin/python3 scripts/lyrics_state.py --watch`
+
+## Running tests
+
+```bash
+# Unit tests, JS checks, and D-Bus integration test
+bash scripts/run_tests.sh
+
+# Include live HTTP provider tests
+bash scripts/run_tests.sh --live
+
+# Live provider benchmark table
+PYTHONPATH=daemon /usr/bin/python3 scripts/verify_providers.py
+```
+
+<details>
+<summary>Project directory structure</summary>
 
 ```text
 Lerico/
 ├── README.md
 ├── docs/
+│   ├── screenshots/
+│   │   ├── focus.png
+│   │   └── browse.png
 │   ├── PROTOCOL.md
 │   └── SPEC.md
 ├── daemon/
@@ -82,65 +194,4 @@ Lerico/
     └── test_{art,cache,chain,clock,lrc,mpris_select,providers,query,sync}.py
 ```
 
-## Installation & Removal
-
-> **Python Interpreter Note:** The scripts always use the system interpreter `/usr/bin/python3` (needs the apt packages `python3-dbus`, `python3-gi`, `python3-yaml`, `python3-pil`), so an active virtualenv doesn't matter. Override with `TASKBAR_LYRICS_PYTHON=...`.
-
-### Install
-```bash
-bash scripts/install.sh
-```
-This runs the unit/syntax/integration test suite, copies the daemon to `~/.local/share/taskbar-lyrics/`, copies the applet to `~/.local/share/cinnamon/applets/taskbar-lyrics@local/`, installs and enables `~/.config/systemd/user/taskbar-lyrics.service`, and safely registers the applet in `org.cinnamon enabled-applets` (creating a backup in `~/.cache/taskbar-lyrics/`).
-
-### Uninstall
-```bash
-bash scripts/uninstall.sh
-```
-Stops/disables the systemd service, unregisters the applet, and removes installed files while preserving `~/.cache/taskbar-lyrics/`.
-
-## Running Tests
-```bash
-# Unit tests, JS checks, and D-Bus integration test
-bash scripts/run_tests.sh
-
-# Include live HTTP provider tests
-bash scripts/run_tests.sh --live
-
-# Live provider benchmark table
-PYTHONPATH=daemon /usr/bin/python3 scripts/verify_providers.py
-```
-
-## Using & Customizing the Applet
-
-- **Add / Toggle in Panel:** Right-click the Cinnamon panel → **Applets** → search for **Taskbar Lyrics** (`taskbar-lyrics@local`).
-- **Move in Panel:** Right-click the panel → enable **Panel edit mode** → drag the `♪ Taskbar Lyrics` placeholder to your preferred zone/position, then turn off Panel edit mode.
-- **Open Focus** by hovering over or clicking the panel lyric. Click the pin to keep it open while using other windows. Click the panel lyric again to dismiss it and clear the pin. The applet still respects the hide-when-paused setting and hides when playback stops or lyrics are unavailable.
-- **Seek** by hovering over a line to reveal its timestamp and clicking the line. You can also click or drag the seek bar when the player reports a duration. Dragging previews the time and seeks once on release.
-- **Browse** with the mouse wheel. Click **Now singing** to return to the current line, or wait three seconds for automatic scrolling to resume.
-- **Customize Appearance:** Right-click the applet on the panel → **Configure...** to adjust:
-  - **Taskbar:** `max-width` (default `450` px), `sung-color`, `unsung-color`, `animation-ms` (default `280` ms), `overflow-mode` (`marquee` / `truncate`), `hide-when-paused` (default `true`), `font-size` (`0` = theme default), and `bold`.
-  - **Floating Overlay:** `enable-hover-expand` (default `true`), `overlay-width` (default `380` px), `overlay-height` (default `440` px), and `accent-tint` (default `true`). With tint enabled, Focus replaces the default sung and unsung colors with its album palette in both the panel and card. Custom colors take precedence. Turn tint off to use the exact configured colors, including the defaults.
-- **Refetch Current Track:** Right-click the applet → **Refetch lyrics** (drops the cached entry and re-queries providers).
-
-## Daemon Configuration
-
-Optional JSON file at `~/.config/taskbar-lyrics/config.json`:
-
-```json
-{
-  "offset_ms": 0,
-  "providers": ["lrclib", "netease", "kugou"],
-  "negative_ttl_hours": 24,
-  "ignore_players": ["playerctld"],
-  "fetch_timeout": 8
-}
-```
-- `offset_ms`: Global timing offset in milliseconds (positive advances lyrics earlier, negative delays them).
-- `providers`: Ordered list of lyric providers to try (`lrclib`, `netease`, `kugou`).
-
-## Cache & Logs
-
-- **Cache directory:** `~/.cache/taskbar-lyrics/lyrics/` (lyrics JSON) and `~/.cache/taskbar-lyrics/art/` (cached album cover artwork).
-- **Daemon logs:** `journalctl --user -u taskbar-lyrics -f`
-- **Cinnamon applet logs:** `~/.xsession-errors` or **Looking Glass** (`Alt+F2` → type `lg` → **Logs** tab)
-- **Live IPC state inspector:** `PYTHONPATH=daemon /usr/bin/python3 scripts/lyrics_state.py --watch`
+</details>
