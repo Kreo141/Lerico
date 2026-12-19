@@ -6,16 +6,17 @@ const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const Pango = imports.gi.Pango;
 const Main = imports.ui.main;
+const Slider = imports.ui.slider;
 
 const Highlight = require('./highlight');
 
-const BASE_BG_R = 18;
-const BASE_BG_G = 18;
-const BASE_BG_B = 22;
-const ACCENT_BLEND = 0.20;
+function formatTime(seconds) {
+    const whole = Math.floor(Math.max(0, seconds));
+    return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
+}
+
 const MANUAL_SCROLL_RESUME_MS = 3000;
-const TOP_SPACER_PX = 110;
-const BOTTOM_SPACER_PX = 180;
+const ACTIVE_CENTER = 0.435;
 const EXPAND_DURATION_MS = 240;
 const CONTRACT_DURATION_MS = 190;
 const SCROLL_EASE_MS = 380;
@@ -55,7 +56,7 @@ class LyricsOverlay {
     constructor(options) {
         const opts = options || {};
         this._width = (typeof opts.width === 'number' && opts.width > 0) ? opts.width : 380;
-        this._height = (typeof opts.height === 'number' && opts.height > 0) ? opts.height : 460;
+        this._height = (typeof opts.height === 'number' && opts.height > 0) ? opts.height : 440;
         this._accentTint = opts.accentTint !== undefined ? Boolean(opts.accentTint) : true;
         this._sungColor = opts.sungColor || 'rgb(255,255,255)';
         this._unsungColor = opts.unsungColor || 'rgba(255,255,255,0.45)';
@@ -65,6 +66,11 @@ class LyricsOverlay {
 
         this._destroyed = false;
         this._isOpen = false;
+        this._pinned = false;
+        this._dragging = false;
+        this._dragTrack = null;
+        this._length = null;
+        this._offset = 0;
         this._manualScrollPaused = false;
         this._manualScrollTimerId = 0;
         this._layoutIdleId = 0;
@@ -89,7 +95,6 @@ class LyricsOverlay {
             visible: false,
         });
         this.actor.set_size(this._width, this._height);
-        this._applyCardStyle(true);
 
         if (Main.layoutManager && typeof Main.layoutManager.addChrome === 'function') {
             Main.layoutManager.addChrome(this.actor, {
@@ -138,6 +143,7 @@ class LyricsOverlay {
 
         this._buildHeader();
         this._buildViewport();
+        this._applyCardStyle(true);
     }
 
     get isOpen() {
@@ -159,73 +165,129 @@ class LyricsOverlay {
         }
     }
 
+    get pinned() {
+        return this._pinned;
+    }
+
+    get holdsOpen() {
+        return this._pinned || this._dragging;
+    }
+
+    _setPinned(pinned) {
+        this._pinned = pinned;
+        this._pin.accessible_name = pinned ? 'Unpin lyrics' : 'Pin lyrics';
+        this._pin.style = pinned
+            ? 'background-color: ' + this._colors.accent + '; color: rgb(' + this._colors.base + ');'
+            : null;
+        this._pin.child.rotation_angle_z = pinned ? 0 : 35;
+    }
+
     _buildHeader() {
-        this._header = new St.BoxLayout({
-            vertical: true,
+        const header = new St.Widget({
+            layout_manager: new Clutter.BinLayout(),
+            x_expand: true,
             style_class: 'taskbar-lyrics-overlay-header',
         });
+        this._art = new St.Widget({ style_class: 'taskbar-lyrics-art', x_expand: true, y_expand: true });
+        const shade = new St.Widget({ style_class: 'taskbar-lyrics-shade', x_expand: true, y_expand: true });
+        this._blend = new St.Widget({
+            style_class: 'taskbar-lyrics-blend',
+            x_expand: true,
+            y_expand: true,
+            y_align: Clutter.ActorAlign.END,
+        });
+        const content = new St.BoxLayout({
+            vertical: true,
+            x_expand: true,
+            y_expand: true,
+            style_class: 'taskbar-lyrics-header-content',
+        });
+        header.add_child(this._art);
+        header.add_child(shade);
+        header.add_child(this._blend);
+        header.add_child(content);
+        this.actor.add_child(header);
 
-        this._headerRow = new St.BoxLayout({
-            vertical: false,
+        const row = new St.BoxLayout({
             style_class: 'taskbar-lyrics-overlay-header-row',
+            y_expand: true,
         });
-
-        this._artFrame = new St.Bin({
-            style_class: 'taskbar-lyrics-art-frame',
-            x_align: St.Align.MIDDLE,
-            y_align: St.Align.MIDDLE,
-        });
-        this._artFrame.set_size(48, 48);
-
-        this._artFallbackIcon = new St.Icon({
-            icon_name: 'audio-x-generic',
-            icon_type: St.IconType.SYMBOLIC,
-            icon_size: 24,
-            style_class: 'taskbar-lyrics-art-fallback',
-        });
-        this._artFrame.set_child(this._artFallbackIcon);
-
-        this._metaBox = new St.BoxLayout({
+        const meta = new St.BoxLayout({
             vertical: true,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style_class: 'taskbar-lyrics-overlay-meta',
         });
+        this._titleLabel = new St.Label({ style_class: 'taskbar-lyrics-overlay-title' });
+        this._artistLabel = new St.Label({ style_class: 'taskbar-lyrics-overlay-artist' });
+        for (const label of [this._titleLabel, this._artistLabel]) {
+            label.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
+            label.clutter_text.single_line_mode = true;
+            meta.add_child(label);
+        }
 
-        this._titleLabel = new St.Label({
-            style_class: 'taskbar-lyrics-overlay-title',
-            text: '',
+        const pinIcon = new St.Icon({
+            icon_name: 'view-pin-symbolic',
+            icon_type: St.IconType.SYMBOLIC,
+            icon_size: 17,
         });
-        this._titleLabel.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
-        this._titleLabel.clutter_text.single_line_mode = true;
-
-        this._artistLabel = new St.Label({
-            style_class: 'taskbar-lyrics-overlay-artist',
-            text: '',
+        pinIcon.set_pivot_point(0.5, 0.5);
+        this._pin = new St.Button({
+            style_class: 'taskbar-lyrics-pin',
+            child: pinIcon,
+            can_focus: true,
+            track_hover: true,
         });
-        this._artistLabel.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
-        this._artistLabel.clutter_text.single_line_mode = true;
+        this._pin.set_y_align(Clutter.ActorAlign.START);
+        this._pin.connect('clicked', () => this._setPinned(!this._pinned));
+        row.add_child(meta);
+        row.add_child(this._pin);
+        content.add_child(row);
 
-        this._metaBox.add_child(this._titleLabel);
-        this._metaBox.add_child(this._artistLabel);
+        const clock = new St.BoxLayout({ style_class: 'taskbar-lyrics-clock' });
+        this._elapsed = new St.Label({ y_align: Clutter.ActorAlign.CENTER });
+        this._duration = new St.Label({ y_align: Clutter.ActorAlign.CENTER });
+        this._slider = new Slider.Slider(0);
+        const bar = this._slider.actor;
+        bar.style_class = 'taskbar-lyrics-slider';
+        bar.accessible_name = 'Seek in track';
+        bar.x_expand = true;
+        bar.can_focus = true;
+        clock.add_child(this._elapsed);
+        clock.add_child(bar);
+        clock.add_child(this._duration);
+        content.add_child(clock);
 
-        this._headerRow.add_child(this._artFrame);
-        this._headerRow.add_child(this._metaBox);
-
-        this._progressTrack = new St.Widget({
-            style_class: 'taskbar-lyrics-progress-track',
-            x_expand: true,
-            clip_to_allocation: true,
+        // Preview locally during a drag. Send just one seek on release.
+        this._slider.connect('drag-begin', () => {
+            this._dragging = true;
+            this._dragTrack = this._lastTrackKey;
         });
-        this._progressFill = new St.Widget({
-            style_class: 'taskbar-lyrics-progress-fill',
-            width: 0,
+        this._slider.connect('value-changed', (_slider, fraction) => {
+            if (this._dragging) {
+                this._elapsed.text = formatTime(fraction * this._length);
+            } else {
+                this._seekFraction(fraction);
+            }
         });
-        this._progressTrack.add_child(this._progressFill);
+        this._slider.connect('drag-end', () => {
+            // Keyboard adjustments also emit drag-end after value-changed.
+            if (!this._dragging) {
+                return;
+            }
+            this._dragging = false;
+            if (this._dragTrack === this._lastTrackKey) {
+                this._seekFraction(this._slider.value);
+            }
+        });
+    }
 
-        this._header.add_child(this._headerRow);
-        this._header.add_child(this._progressTrack);
-        this.actor.add_child(this._header);
+    _seekFraction(fraction) {
+        if (this._isOpen && this._length && this._onSeek) {
+            const position = this._length * Highlight.clamp(fraction, 0, 1);
+            this._onSeek(Math.round((position + this._offset) * 1000));
+            this._resumeFollowing();
+        }
     }
 
     _buildViewport() {
@@ -263,6 +325,7 @@ class LyricsOverlay {
                 return Clutter.EVENT_PROPAGATE;
             }
             this._manualScrollPaused = true;
+            this._followButton.show();
             this._clearManualScrollTimer();
             this._manualScrollTimerId = GLib.timeout_add(
                 GLib.PRIORITY_DEFAULT,
@@ -272,8 +335,7 @@ class LyricsOverlay {
                     if (this._destroyed) {
                         return GLib.SOURCE_REMOVE;
                     }
-                    this._manualScrollPaused = false;
-                    this._scrollToActive(true);
+                    this._resumeFollowing();
                     return GLib.SOURCE_REMOVE;
                 }
             );
@@ -301,7 +363,27 @@ class LyricsOverlay {
         this._viewport.add_child(this._scrollView);
         this._viewport.add_child(this._fadeTop);
         this._viewport.add_child(this._fadeBottom);
+        this._followButton = new St.Button({
+            label: 'Now singing',
+            style_class: 'taskbar-lyrics-follow',
+            can_focus: true,
+            x_expand: true,
+            y_expand: true,
+            visible: false,
+        });
+        // St.Button's x_align/y_align properties align its child (St.Align).
+        this._followButton.set_x_align(Clutter.ActorAlign.CENTER);
+        this._followButton.set_y_align(Clutter.ActorAlign.END);
+        this._followButton.connect('clicked', () => this._resumeFollowing());
+        this._viewport.add_child(this._followButton);
         this.actor.add_child(this._viewport);
+    }
+
+    _resumeFollowing() {
+        this._clearManualScrollTimer();
+        this._manualScrollPaused = false;
+        this._followButton.hide();
+        this._scrollToActive(true);
     }
 
     _clearManualScrollTimer() {
@@ -367,7 +449,8 @@ class LyricsOverlay {
         if (this._activeRowIndex >= 0 && this._activeRowIndex < this._rows.length) {
             const row = this._rows[this._activeRowIndex];
             const rowBox = row.btn.get_allocation_box();
-            target = Highlight.clamp(rowBox.y1 - viewportH * 0.35, 0, maxScroll);
+            const center = (rowBox.y1 + rowBox.y2) / 2;
+            target = Highlight.clamp(center - viewportH * ACTIVE_CENTER, 0, maxScroll);
         }
 
         if (animate && typeof adj.ease === 'function') {
@@ -394,51 +477,37 @@ class LyricsOverlay {
     }
 
     _applyCardStyle(force) {
-        if (this._destroyed || !this.actor) {
-            return;
-        }
         const { accentColor } = this._extractTrackMeta(this._state);
         const key = this._accentTint ? (accentColor || '') : 'disabled';
         if (!force && key === this._lastAccentColor) {
             return;
         }
         this._lastAccentColor = key;
-
-        const baseSize = 'width: ' + this._width + 'px; height: ' + this._height + 'px;';
-        if (this._accentTint && typeof accentColor === 'string') {
-            const match = accentColor.trim().match(/^#([0-9a-fA-F]{6})$/);
-            if (match) {
-                const hex = match[1];
-                const r = parseInt(hex.slice(0, 2), 16);
-                const g = parseInt(hex.slice(2, 4), 16);
-                const b = parseInt(hex.slice(4, 6), 16);
-                const br = Math.round(BASE_BG_R * (1 - ACCENT_BLEND) + r * ACCENT_BLEND);
-                const bg = Math.round(BASE_BG_G * (1 - ACCENT_BLEND) + g * ACCENT_BLEND);
-                const bb = Math.round(BASE_BG_B * (1 - ACCENT_BLEND) + b * ACCENT_BLEND);
-                this.actor.style = baseSize +
-                    ' background-gradient-direction: vertical;' +
-                    ' background-gradient-start: rgba(' + br + ', ' + bg + ', ' + bb + ', 0.94);' +
-                    ' background-gradient-end: rgba(' + BASE_BG_R + ', ' + BASE_BG_G + ', ' + BASE_BG_B + ', 0.94);';
-                return;
-            }
-        }
-        this.actor.style = baseSize;
+        this._colors = Highlight.focusColors(accentColor, this._accentTint, this._sungColor, this._unsungColor);
+        const { base, accent } = this._colors;
+        this.actor.style = 'background-color: rgb(' + base + ');';
+        const fade = (start, end) =>
+            'background-gradient-direction: vertical;' +
+            'background-gradient-start: rgba(' + base + ',' + start + ');' +
+            'background-gradient-end: rgba(' + base + ',' + end + ');';
+        this._blend.style = fade(0, 1);
+        this._fadeTop.style = fade(1, 0);
+        this._fadeBottom.style = fade(0, 1);
+        this._slider.actor.style = 'color: ' + accent + '; -slider-active-background-color: ' + accent + ';';
+        this._setPinned(this._pinned);
     }
 
     _updateArt(artPath) {
-        const normalized = (typeof artPath === 'string' && artPath.length > 0) ? artPath : null;
-        if (normalized === this._lastArtPath) {
+        const path = typeof artPath === 'string' && artPath.length ? artPath : null;
+        if (path === this._lastArtPath) {
             return;
         }
-        this._lastArtPath = normalized;
-
-        if (normalized && GLib.file_test(normalized, GLib.FileTest.EXISTS)) {
-            const uri = Gio.File.new_for_path(normalized).get_uri().replace(/'/g, '%27');
-            this._artFrame.style = "background-image: url('" + uri + "'); background-size: cover;";
-            this._artFallbackIcon.hide();
+        this._lastArtPath = path;
+        if (path && GLib.file_test(path, GLib.FileTest.EXISTS)) {
+            const uri = Gio.File.new_for_path(path).get_uri().replace(/'/g, '%27');
+            this._art.style = "background-image: url('" + uri + "'); background-size: cover;";
         } else {
-            this._artFrame.style = null;
-            this._artFallbackIcon.show();
+            this._art.style = null;
         }
     }
 
@@ -459,11 +528,8 @@ class LyricsOverlay {
         this._activeRowIndex = -1;
         this._lastQuant = null;
 
-        const topSpacer = new St.Widget({
-            style_class: 'taskbar-lyrics-spacer-top',
-            height: TOP_SPACER_PX,
-        });
-        this._listBox.add_child(topSpacer);
+        this._topSpacer = new St.Widget();
+        this._listBox.add_child(this._topSpacer);
 
         if (lyricsStatus === 'instrumental') {
             const box = new St.BoxLayout({
@@ -492,7 +558,7 @@ class LyricsOverlay {
             });
             const emptyLabel = new St.Label({
                 style_class: 'taskbar-lyrics-empty',
-                text: 'No synced lyrics available',
+                text: lyricsStatus === 'loading' ? 'Finding lyrics…' : 'No synced lyrics available',
                 x_align: Clutter.ActorAlign.CENTER,
             });
             box.add_child(emptyLabel);
@@ -514,21 +580,31 @@ class LyricsOverlay {
                 label.clutter_text.single_line_mode = false;
                 label.clutter_text.set_ellipsize(Pango.EllipsizeMode.NONE);
 
+                const startSec = Number.isFinite(line.start) ? line.start : 0;
+                const stamp = new St.Label({
+                    text: formatTime(startSec),
+                    style_class: 'taskbar-lyrics-timecode',
+                    y_align: Clutter.ActorAlign.CENTER,
+                    visible: false,
+                });
+                const content = new St.BoxLayout({ x_expand: true });
+                content.add_child(label);
+                content.add_child(stamp);
                 const btn = new St.Button({
                     style_class: 'taskbar-lyrics-row taskbar-lyrics-row-upcoming',
                     reactive: true,
                     track_hover: true,
                     x_expand: true,
-                    x_align: Clutter.ActorAlign.FILL,
-                    child: label,
+                    x_fill: true,
+                    child: content,
+                    can_focus: true,
+                    accessible_name: displayText + ', ' + stamp.text,
                 });
-
-                const startSec = (typeof line.start === 'number' && Number.isFinite(line.start))
-                    ? line.start
-                    : 0;
+                btn.connect('notify::hover', () => { stamp.visible = btn.hover; });
                 const signalId = btn.connect('clicked', () => {
                     if (!this._destroyed && this._onSeek) {
                         this._onSeek(Math.round(startSec * 1000));
+                        this._resumeFollowing();
                     }
                 });
 
@@ -545,11 +621,16 @@ class LyricsOverlay {
             }
         }
 
-        const bottomSpacer = new St.Widget({
-            style_class: 'taskbar-lyrics-spacer-bottom',
-            height: BOTTOM_SPACER_PX,
-        });
-        this._listBox.add_child(bottomSpacer);
+        this._bottomSpacer = new St.Widget();
+        this._listBox.add_child(this._bottomSpacer);
+        this._sizeSpacers();
+    }
+
+    _sizeSpacers() {
+        // Leave enough room to center even the first and last lines.
+        const available = Math.max(0, this._height - 133 - 8);
+        this._topSpacer.height = Math.round(available * ACTIVE_CENTER);
+        this._bottomSpacer.height = Math.round(available * (1 - ACTIVE_CENTER));
     }
 
     _setRowStateClass(row, nextClass) {
@@ -584,7 +665,7 @@ class LyricsOverlay {
         const sung = Highlight.sungChars(row.line, pos, nextStart);
         const quant = Math.floor(sung * 4);
         this._lastQuant = quant;
-        const markup = Highlight.buildMarkup(row.rawText, sung, this._sungColor, this._unsungColor);
+        const markup = Highlight.labelMarkup(row.rawText, sung, this._colors);
         row.label.clutter_text.set_markup(markup);
     }
 
@@ -615,39 +696,37 @@ class LyricsOverlay {
         this._lastQuant = null;
         this._renderActiveRowMarkup(state, nowMono);
 
+        // Let the newly active line wrap at its larger size before measuring.
         if (this._isOpen && !this._manualScrollPaused) {
-            if (animateScroll) {
-                this._scrollToActive(true);
-            } else {
-                this._scheduleLayoutSync(false);
-            }
+            this._scheduleLayoutSync(animateScroll);
         }
     }
 
     _updateProgress(state, nowMono) {
-        if (!this._progressTrack || !this._progressFill) {
+        const length = state && state.track && state.track.length;
+        const duration = Number.isFinite(length) && length > 0 ? length : 0;
+        this._offset = state && Number.isFinite(state.offset) ? state.offset : 0;
+        const bar = this._slider.actor;
+        if (duration !== this._length) {
+            this._length = duration;
+            bar.reactive = bar.can_focus = duration > 0;
+            this._duration.text = duration ? formatTime(duration) : '–:––';
+        }
+        if (this._dragging) {
             return;
         }
-        const trackLen = (state && state.track &&
-            typeof state.track.length === 'number' &&
-            Number.isFinite(state.track.length))
-            ? state.track.length
-            : 0;
-        if (trackLen <= 0) {
-            this._progressFill.width = 0;
-            return;
+        const elapsed = Math.max(0, Highlight.effectivePosition(state, nowMono) - this._offset);
+        const position = this._length ? Math.min(this._length, elapsed) : elapsed;
+        const elapsedText = formatTime(position);
+        if (this._elapsed.text !== elapsedText) {
+            this._elapsed.text = elapsedText;
         }
-        const box = this._progressTrack.get_allocation_box();
-        let trackW = Math.max(0, box.x2 - box.x1);
-        if (trackW <= 0 && this._progressTrack.width > 0) {
-            trackW = this._progressTrack.width;
+        const fraction = this._length ? position / this._length : 0;
+        // The native slider queues a Cairo repaint for every setValue call.
+        const pixels = Math.max(1, bar.width);
+        if (Math.round(this._slider.value * pixels) !== Math.round(fraction * pixels)) {
+            this._slider.setValue(fraction);
         }
-        if (trackW <= 0) {
-            return;
-        }
-        const pos = Highlight.effectivePosition(state, nowMono);
-        const frac = Highlight.clamp(pos / trackLen, 0, 1);
-        this._progressFill.width = Math.round(trackW * frac);
     }
 
     updateOptions(options) {
@@ -659,6 +738,9 @@ class LyricsOverlay {
         }
         if (typeof options.height === 'number' && options.height > 0) {
             this._height = options.height;
+            if (this._topSpacer) {
+                this._sizeSpacers();
+            }
         }
         if (options.accentTint !== undefined) {
             this._accentTint = Boolean(options.accentTint);
@@ -728,6 +810,7 @@ class LyricsOverlay {
         if (rebuilt) {
             this._lastStructureKey = structureKey;
             if (trackChanged) {
+                this._followButton.hide();
                 this._manualScrollPaused = false;
                 this._clearManualScrollTimer();
             }
@@ -790,7 +873,7 @@ class LyricsOverlay {
 
         if (quant !== this._lastQuant) {
             this._lastQuant = quant;
-            const markup = Highlight.buildMarkup(row.rawText, sung, this._sungColor, this._unsungColor);
+            const markup = Highlight.labelMarkup(row.rawText, sung, this._colors);
             row.label.clutter_text.set_markup(markup);
         }
     }
@@ -871,6 +954,10 @@ class LyricsOverlay {
             return;
         }
         this._isOpen = false;
+        this._setPinned(false);
+        this._dragTrack = null;
+        this._dragging = false;
+        this._resumeFollowing();
         this._clearLayoutIdle();
         this.actor.reactive = false;
         this.actor.remove_all_transitions();
@@ -956,15 +1043,17 @@ class LyricsOverlay {
         this._viewport = null;
         this._fadeTop = null;
         this._fadeBottom = null;
-        this._header = null;
-        this._headerRow = null;
-        this._artFrame = null;
-        this._artFallbackIcon = null;
-        this._metaBox = null;
+        this._topSpacer = null;
+        this._bottomSpacer = null;
+        this._slider = null;
+        this._pin = null;
+        this._art = null;
+        this._blend = null;
+        this._followButton = null;
         this._titleLabel = null;
         this._artistLabel = null;
-        this._progressTrack = null;
-        this._progressFill = null;
+        this._elapsed = null;
+        this._duration = null;
         this._state = null;
     }
 }

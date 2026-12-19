@@ -200,6 +200,19 @@ const mZeroAlpha = H.buildMarkup('hi', 0, 'rgb(255,255,255)', 'rgba(0,0,0,0)');
 assertPangoValid(mZeroAlpha, 'hi', 'buildMarkup zero alpha stays Pango-valid');
 assert(mZeroAlpha.indexOf('fgalpha="1"') !== -1, 'buildMarkup clamps fgalpha min to 1');
 
+// 8. Album colors apply to the defaults, never to custom colors or the timing text.
+const focus = H.focusColors('#db6b45', true, sungCol, unsungCol);
+assert(focus.sung === focus.accent && focus.sung !== focus.unsung, 'accent highlights stock lyrics');
+const custom = H.focusColors('#db6b45', true, '#00ffaa', '#abcdef');
+assert(custom.sung === '#00ffaa' && custom.unsung === '#abcdef', 'custom colors override Focus');
+const off = H.focusColors('#db6b45', false, sungCol, unsungCol);
+assert(off.sung === sungCol && off.unsung === unsungCol, 'tint off restores the configured colors');
+const fallback = H.focusColors('invalid', true, sungCol, unsungCol);
+assert(fallback.accent === '#ffb48d', 'missing or malformed accent uses peach');
+const label = H.labelMarkup('A&B', 1, focus);
+assertPangoValid(label, '\u200bA&B', 'the St theme foreground cannot override the first span');
+assert(label.startsWith('\u200b<span') && label.includes('>A</span>'), 'timing excludes the zero-width prefix');
+
 if (failures > 0) {
     printerr(failures + ' test(s) failed.');
     System.exit(1);

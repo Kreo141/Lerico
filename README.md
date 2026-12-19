@@ -1,6 +1,6 @@
 # Lerico — Taskbar Synced Lyrics for Cinnamon
 
-A lightweight Linux desktop application that monitors active media playback over MPRIS/D-Bus, fetches word- or line-synced lyrics, and renders the active lyric line directly in the Linux Mint Cinnamon panel—plus an **Apple Music-style hover-expandable floating lyrics overlay**.
+Lerico follows media playback over MPRIS/D-Bus and displays word- or line-synced lyrics in the Linux Mint Cinnamon panel. Open **Focus** to read the surrounding lyrics and jump to any line without switching windows.
 
 ## Features
 - **Automatic Boot Startup:** Runs as a `systemd --user` D-Bus service (`taskbar-lyrics.service`) with `Restart=on-failure` and `WantedBy=default.target`.
@@ -14,10 +14,10 @@ A lightweight Linux desktop application that monitors active media playback over
   - Vertical slide + fade transitions (`Clutter.Actor.ease` with `EASE_OUT_QUAD`) on line changes.
   - Progressive Pango-markup karaoke highlighting (word-level timestamps when available, smooth time-based interpolation for line-synced `.lrc`).
   - Automatic marquee scrolling or truncation for long lines, and auto-hide when paused/stopped or when no lyrics exist.
-- **Hover-Expandable Apple Music-Style Floating Card:**
-  - Hovering over the taskbar lyrics smoothly expands a dark translucent floating card directly above (or below, for top panels) the taskbar applet while fading out the taskbar lyric text without hover flicker.
-  - Displays cached album art (`mpris:artUrl`), track title/artist, subtle ambient background tint extracted from the cover art, and a live playback progress bar.
-  - Full scrollable synced lyrics with dimmed past/upcoming lines, karaoke-highlighted active line, smooth auto-scroll (with a 3 s pause on manual wheel scrolling), and **click-to-seek** (`SetPosition` over MPRIS).
+- **Focus lyrics overlay**
+  - A waveform and the current lyric stay in the horizontal panel while the card is open. The card opens above a bottom panel or below a top panel.
+  - A full-width crop of cached album art fades into a dark background. The artwork accent colors the sung words and seek bar. With no artwork, the card uses a gradient and peach highlights.
+  - The larger active line follows playback. You can pin the card, browse the lyrics and seek using either the timeline or a lyric.
 
 ## Project Directory Structure
 
@@ -114,10 +114,12 @@ PYTHONPATH=daemon /usr/bin/python3 scripts/verify_providers.py
 
 - **Add / Toggle in Panel:** Right-click the Cinnamon panel → **Applets** → search for **Taskbar Lyrics** (`taskbar-lyrics@local`).
 - **Move in Panel:** Right-click the panel → enable **Panel edit mode** → drag the `♪ Taskbar Lyrics` placeholder to your preferred zone/position, then turn off Panel edit mode.
-- **Hover Overlay & Click-to-Seek:** Hover over the taskbar lyric to expand the floating card; move into the card to scroll or click any lyric line to seek playback to that line.
+- **Open Focus** by hovering over or clicking the panel lyric. Click the pin to keep it open while using other windows. Click the panel lyric again to dismiss it and clear the pin. The applet still respects the hide-when-paused setting and hides when playback stops or lyrics are unavailable.
+- **Seek** by hovering over a line to reveal its timestamp and clicking the line. You can also click or drag the seek bar when the player reports a duration. Dragging previews the time and seeks once on release.
+- **Browse** with the mouse wheel. Click **Now singing** to return to the current line, or wait three seconds for automatic scrolling to resume.
 - **Customize Appearance:** Right-click the applet on the panel → **Configure...** to adjust:
   - **Taskbar:** `max-width` (default `450` px), `sung-color`, `unsung-color`, `animation-ms` (default `280` ms), `overflow-mode` (`marquee` / `truncate`), `hide-when-paused` (default `true`), `font-size` (`0` = theme default), and `bold`.
-  - **Floating Overlay:** `enable-hover-expand` (default `true`), `overlay-width` (default `380` px), `overlay-height` (default `440` px), and `accent-tint` (default `true`).
+  - **Floating Overlay:** `enable-hover-expand` (default `true`), `overlay-width` (default `380` px), `overlay-height` (default `440` px), and `accent-tint` (default `true`). With tint enabled, Focus replaces the default sung and unsung colors with its album palette in both the panel and card. Custom colors take precedence. Turn tint off to use the exact configured colors, including the defaults.
 - **Refetch Current Track:** Right-click the applet → **Refetch lyrics** (drops the cached entry and re-queries providers).
 
 ## Daemon Configuration

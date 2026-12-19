@@ -66,8 +66,8 @@
     "enable-hover-expand": {
         "type": "switch",
         "default": true,
-        "description": "Expand floating lyrics card on hover",
-        "tooltip": "Show the expanded floating lyrics card when hovering over the taskbar lyrics"
+        "description": "Enable Focus lyrics overlay",
+        "tooltip": "Hover over or click the panel lyric to open Focus"
     },
     "overlay-width": {
         "type": "spinbutton",
@@ -92,7 +92,7 @@
     "accent-tint": {
         "type": "switch",
         "default": true,
-        "description": "Tint floating card with album art accent color",
-        "tooltip": "Subtly tint the floating card background using the current album art accent color"
+        "description": "Use album colors in Focus and the panel",
+        "tooltip": "Use the cover art for the card tint and default lyric colors. Custom lyric colors take precedence."
     }
 }

@@ -74,12 +74,39 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this.actor.track_hover = true;
         this.actor.add_style_class_name('taskbar-lyrics-box');
 
+        this._wave = new St.DrawingArea({
+            style_class: 'taskbar-lyrics-wave',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._wave.connect('repaint', area => {
+            const cr = area.get_context();
+            const [w, h] = area.get_surface_size();
+            Clutter.cairo_set_source_color(cr, area.get_theme_node().get_foreground_color());
+            cr.setLineWidth(w / 9);
+            cr.setLineCap(imports.cairo.LineCap.ROUND);
+            [0.2, 0.62, 0.9, 0.53, 0.25].forEach((fraction, index) => {
+                const x = w * (index + 0.5) / 5;
+                cr.moveTo(x, h * (1 - fraction) / 2);
+                cr.lineTo(x, h * (1 + fraction) / 2);
+            });
+            cr.stroke();
+            cr.$dispose();
+        });
+        this.actor.add_child(this._wave);
+
         this._clip = new St.Widget({
             clip_to_allocation: true,
             layout_manager: new Clutter.BinLayout(),
             y_expand: true,
         });
         this.actor.add_child(this._clip);
+        this._chevron = new St.Icon({
+            icon_type: St.IconType.SYMBOLIC,
+            icon_size: 12,
+            y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'taskbar-lyrics-chevron',
+        });
+        this.actor.add_child(this._chevron);
 
         this._currentLabel = this._createLabel();
         this._incomingLabel = this._createLabel();
@@ -252,6 +279,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
             if (this._overlay) {
                 this._overlay.updateOptions(this._getOverlayOptions());
             }
+            if (this._overlayOpen && this._enableHoverExpand) {
+                this._overlay.expand(this.actor, this._orientation);
+            }
+            this._updateDisplay(false);
             if (!this._enableHoverExpand && (this._overlayOpen || this._hoverOpenTimerId > 0)) {
                 this._cancelHoverTimers();
                 this._appletHovered = false;
@@ -435,7 +466,7 @@ class TaskbarLyricsApplet extends Applet.Applet {
                 this._dismissOverlayNow();
                 return Clutter.EVENT_PROPAGATE;
             }
-            if (Clutter.EventType &&
+            if (Clutter.EventType && !this._overlay.holdsOpen &&
                 type === Clutter.EventType.BUTTON_PRESS &&
                 typeof event.get_coords === 'function') {
                 const [px, py] = event.get_coords();
@@ -464,20 +495,24 @@ class TaskbarLyricsApplet extends Applet.Applet {
     }
 
     on_applet_clicked(_event) {
-        if (!this._destroyed && (this._overlayOpen || this._hoverOpenTimerId > 0)) {
+        if (this._overlayOpen) {
             this._dismissOverlayNow();
+        } else if (this._canExpandOverlay()) {
+            this._cancelHoverTimers();
+            this._appletHovered = true;
+            this._openOverlay();
         }
     }
 
     _scheduleCloseIfUnhovered() {
         if (!this._appletHovered && !this._overlayHovered) {
             this._cancelHoverOpenTimer();
-            if (this._overlayOpen && this._hoverCloseTimerId === 0) {
+            if (this._overlayOpen && !this._overlay.holdsOpen && this._hoverCloseTimerId === 0) {
                 this._hoverCloseTimerId = GLib.timeout_add(
                     GLib.PRIORITY_DEFAULT,
                     HOVER_CLOSE_DELAY_MS,
                     () => {
-                        if (this._destroyed) {
+                        if (this._destroyed || this._overlay.holdsOpen) {
                             this._hoverCloseTimerId = 0;
                             return GLib.SOURCE_REMOVE;
                         }
@@ -513,14 +548,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
         }
         this._startHoverWatch();
         this._connectStageDismiss();
-        if (this._clip) {
-            this._clip.remove_all_transitions();
-            this._clip.ease({
-                opacity: 0,
-                translation_y: -6,
-                duration: 150,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
+        this._updatePanelStyle();
+        if (this._applet_tooltip) {
+            this._applet_tooltip.hide();
+            this._applet_tooltip.preventShow = true;
         }
         if (this._state && this._state.status === 'Playing' && this._state.lyrics_status === 'found') {
             this._startTick();
@@ -539,26 +570,42 @@ class TaskbarLyricsApplet extends Applet.Applet {
         if (this._overlay) {
             this._overlay.contract();
         }
-        if (this._clip) {
-            this._clip.remove_all_transitions();
-            if (this._pendingClipWidth !== null) {
-                this._clip.width = this._pendingClipWidth;
-                this._pendingClipWidth = null;
-            }
-            this._clip.ease({
-                opacity: 255,
-                translation_y: 0,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
+        this._updatePanelStyle();
+        if (this._applet_tooltip) {
+            this._applet_tooltip.preventShow = false;
         }
+        if (this._pendingClipWidth !== null) {
+            this._clip.width = this._pendingClipWidth;
+            this._pendingClipWidth = null;
+        }
+    }
+
+    _updatePanelStyle() {
+        const horizontal = !this._inPanelEditMode && !this._isVertical();
+        this._wave.visible = horizontal;
+        this._chevron.visible = horizontal && this._enableHoverExpand;
+        const up = (this._orientation === St.Side.TOP) === this._overlayOpen;
+        this._chevron.icon_name = up ? 'pan-up-symbolic' : 'pan-down-symbolic';
+        if (this._overlayOpen) {
+            this.actor.add_style_class_name('taskbar-lyrics-open');
+        } else {
+            this.actor.remove_style_class_name('taskbar-lyrics-open');
+        }
+        const st = this._state;
+        const accent = st && ((st.track && st.track.accent_color) || st.accent_color);
+        this._colors = Highlight.focusColors(accent, this._accentTint, this._sungColor, this._unsungColor);
+        this._wave.style = 'color: ' + this._colors.accent + ';';
     }
 
     _onSeekRequested(positionMs) {
         if (this._destroyed) {
             return;
         }
-        const posMs = Math.max(0, Math.round(Number(positionMs) || 0));
+        // The daemon removes the lyric offset before clamping to the track.
+        if (!Number.isFinite(positionMs)) {
+            return;
+        }
+        const posMs = Math.round(positionMs);
         try {
             const payload = JSON.stringify({ action: 'seek', position_ms: posMs });
             Gio.DBus.session.call(
@@ -800,6 +847,7 @@ class TaskbarLyricsApplet extends Applet.Applet {
             return;
         }
 
+        this._updatePanelStyle();
         if (this._inPanelEditMode) {
             this._stopTick();
             this._cancelHoverTimers();
@@ -838,7 +886,8 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this._incomingLabel.remove_style_class_name('taskbar-lyrics-placeholder');
 
         const st = this._state;
-        const hasLyrics = Boolean(st && st.lyrics_status === 'found');
+        const hasLyrics = Boolean(st && (st.lyrics_status === 'found' ||
+            (st.lyrics_status === 'loading' && this._overlayOpen && this._overlay.pinned)));
         const status = st ? st.status : 'NoPlayer';
         let shouldShow = false;
         if (hasLyrics) {
@@ -879,7 +928,7 @@ class TaskbarLyricsApplet extends Applet.Applet {
             this._clip.translation_y = 0;
 
             this._currentLabel.clutter_text.set_ellipsize(Pango.EllipsizeMode.NONE);
-            const noteMarkup = Highlight.buildMarkup('♪', 0, this._sungColor, this._unsungColor);
+            const noteMarkup = Highlight.labelMarkup('♪', 0, this._colors);
             this._currentLabel.clutter_text.set_markup(noteMarkup);
             this._currentLabel.translation_x = 0;
             this._currentLabel.translation_y = 0;
@@ -921,13 +970,13 @@ class TaskbarLyricsApplet extends Applet.Applet {
         let newMarkup = '';
         if (isPlaceholderNote) {
             this._lastQuant = null;
-            newMarkup = Highlight.buildMarkup('♪', 0, this._sungColor, this._unsungColor);
+            newMarkup = Highlight.labelMarkup('♪', 0, this._colors);
         } else {
             const nowMono = GLib.get_monotonic_time() / 1e6;
             pos = Highlight.effectivePosition(st, nowMono);
             const sung = Highlight.sungChars(st.line, pos);
             this._lastQuant = Math.floor(sung * 4);
-            newMarkup = Highlight.buildMarkup(lineText, sung, this._sungColor, this._unsungColor);
+            newMarkup = Highlight.labelMarkup(lineText, sung, this._colors);
         }
 
         if (doSlide && !this._overlayOpen) {
@@ -1015,9 +1064,8 @@ class TaskbarLyricsApplet extends Applet.Applet {
 
             const targetW = Math.max(1, Math.min(Math.ceil(natW), this._maxWidth));
             if (this._overlayOpen) {
-                this._clip.opacity = 0;
-                this._clip.translation_y = -6;
-                if (this._clip.width <= 0) {
+                // Grow to fit longer lyrics, but never shrink the hover target.
+                if (targetW >= this._clip.width || this._overlay.pinned) {
                     this._clip.width = targetW;
                     this._pendingClipWidth = null;
                 } else {
@@ -1074,7 +1122,7 @@ class TaskbarLyricsApplet extends Applet.Applet {
             const shouldTick = Boolean(
                 st &&
                 st.status === 'Playing' &&
-                st.lyrics_status === 'found' &&
+                (st.lyrics_status === 'found' || (this._overlayOpen && st.lyrics_status === 'loading')) &&
                 !this._isVertical() &&
                 !this._inPanelEditMode &&
                 (hasLine || this._overlayOpen)
@@ -1093,7 +1141,7 @@ class TaskbarLyricsApplet extends Applet.Applet {
 
                 if (quant !== this._lastQuant) {
                     this._lastQuant = quant;
-                    const markup = Highlight.buildMarkup(st.line.text, sung, this._sungColor, this._unsungColor);
+                    const markup = Highlight.labelMarkup(st.line.text, sung, this._colors);
                     this._currentLabel.clutter_text.set_markup(markup);
                     const [, natW] = this._currentLabel.get_preferred_width(-1);
                     this._currentNatWidth = natW;
@@ -1183,6 +1231,8 @@ class TaskbarLyricsApplet extends Applet.Applet {
                 this._incomingLabel.destroy();
                 this._incomingLabel = null;
             }
+            this._wave.destroy();
+            this._chevron.destroy();
             if (this._clip) {
                 this._clip.destroy();
                 this._clip = null;

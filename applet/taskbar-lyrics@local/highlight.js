@@ -241,4 +241,30 @@ function buildMarkup(text, sungFloat, sung, unsung) {
     return out;
 }
 
-module.exports = { clamp, effectivePosition, effectiveEnd, sungChars, lineProgress, escapeMarkup, parseColor, buildMarkup };
+// St.Label applies the theme foreground at byte zero, overriding Pango's
+// first span. Start markup after a zero-width space, outside the timed text.
+function labelMarkup(text, sung, colors) {
+    return '\u200b' + buildMarkup(text, sung, colors.sung, colors.unsung);
+}
+
+// Keep dark covers readable. Only replace the stock karaoke colors, so
+// explicit panel color choices continue to apply to both surfaces.
+function focusColors(accent, tint, sung, unsung) {
+    const rgb = tint && /^#[0-9a-f]{6}$/i.test(accent) ? _hexToRgb(accent) : null;
+    const background = [20, 38, 49];
+    const key = rgb ? rgb.map(c => Math.round(115 + c * 0.55)) : [255, 180, 141];
+    const base = rgb ? rgb.map((c, i) => Math.round(background[i] * 0.76 + c * 0.10)) : background;
+    const accentHex = '#' + key.map(_toHexByte).join('');
+    const stockWhite = (color, alpha) => {
+        const parsed = parseColor(color);
+        return parsed.hex === '#ffffff' && parsed.alpha === alpha;
+    };
+    return {
+        base: base.join(','),
+        accent: tint ? accentHex : '#f9f7f4',
+        sung: tint && stockWhite(sung, 1) ? accentHex : sung,
+        unsung: tint && stockWhite(unsung, 0.45) ? '#f9f7f4' : unsung,
+    };
+}
+
+module.exports = { labelMarkup, focusColors, clamp, effectivePosition, effectiveEnd, sungChars, lineProgress, escapeMarkup, parseColor, buildMarkup };

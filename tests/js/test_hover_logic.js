@@ -228,6 +228,8 @@ class FakeActor {
         this.height = h;
     }
 
+    set_x_align(align) { this.actorXAlign = align; }
+    set_y_align(align) { this.actorYAlign = align; }
     set_pivot_point() {}
 
     set_position() {}
@@ -389,6 +391,16 @@ function createMockEnv(timerHub) {
         cairo: Cairo,
         ui: {
             main: Main,
+            slider: {
+                Slider: class extends FakeActor {
+                    constructor(value) {
+                        super();
+                        this.actor = new FakeActor({ width: 200 });
+                        this.value = value;
+                    }
+                    setValue(value) { this.value = value; }
+                },
+            },
             applet: Applet,
             settings: Settings,
             popupMenu: PopupMenu,
@@ -577,12 +589,12 @@ try {
     timerHub.advanceBy(200);
     assert(applet._overlayOpen === false && spyInstance.expandCalls === 0, 'rapid hover leave prevents opening');
 
-    // B. Enter and wait 120ms -> opens overlay and fades inner clip without hiding actor
+    // B. Enter and wait 120ms -> opens overlay with a persistent panel lyric
     applet.actor.emit('enter-event');
     timerHub.advanceBy(120);
     assert(applet._overlayOpen === true, 'overlay opens after 120ms');
     assert(spyInstance.expandCalls === 1, 'overlay.expand called once');
-    assert(applet._clip.opacity === 0, 'inner clip faded to opacity 0 while open');
+    assert(applet._clip.opacity === 255, 'panel lyric remains visible while open');
     assert(applet.actor.visible === true, 'applet.actor remains visible while overlay open');
 
     // Tick loop should run even when line_index === -1 while overlay is open
@@ -591,12 +603,12 @@ try {
     timerHub.advanceBy(66);
     assert(spyInstance.tickCalls > prevTickCalls, 'overlay.tick invoked during 33ms tick loop');
 
-    // C. State update while overlay open keeps _clip.opacity === 0
+    // C. State update while overlay open keeps the current panel lyric visible
     applet._applyState(Object.assign({}, playingState, {
         line_index: 0,
         line: { text: 'First lyric line', start: 5.0, end: 8.0 },
     }));
-    assert(applet._clip.opacity === 0, 'inner clip remains opacity 0 across state updates while overlay open');
+    assert(applet._clip.opacity === 255, 'panel lyric stays visible across state updates while overlay open');
 
     // D. Applet leave -> overlay enter within 220ms keeps overlay open (zero flicker)
     applet.actor.emit('leave-event');
@@ -717,7 +729,61 @@ try {
     assert(realOverlay.isOpen === true && realOverlay.actor.reactive === true,
         'LyricsOverlay.expand sets reactive=true');
 
+    const seeks = [];
+    const first = { start: 0, end: 5, text: 'First' };
+    const second = { start: 5, end: 10, text: 'Second' };
+    const sample = {
+        status: 'Playing', lyrics_status: 'found', position: 2.5, offset: 0.5,
+        track: { title: 'Low Tide', length: 100, accent_color: '#db6b45' },
+        lines: [first, second], line: first, line_index: 0,
+    };
+    realOverlay.updateOptions({ onSeek: ms => seeks.push(ms) });
+    realOverlay.setState(sample);
+    timerHub.advanceBy(0);
+    assert(realOverlay._elapsed.text === '0:02' && realOverlay._duration.text === '1:40',
+        'clock uses media time, excluding the lyric offset');
+    const slider = realOverlay._slider;
+    assertClose(slider.value, 0.02, 1e-6, 'slider reflects track fraction');
+    slider.emit('drag-begin');
+    slider.value = 0.65;
+    slider.emit('value-changed', slider.value);
+    realOverlay.tick(sample, 10);
+    assert(realOverlay.holdsOpen && seeks.length === 0 && realOverlay._elapsed.text === '1:05',
+        'scrubbing holds the overlay and previews locally without sending seeks');
+    slider.emit('drag-end');
+    assert(!realOverlay.holdsOpen && seeks.length === 1 && seeks[0] === 65500,
+        'releasing sends one seek with offset compensation');
+    slider.emit('value-changed', 0.3);
+    slider.emit('drag-end');
+    assert(seeks.length === 2 && seeks[1] === 30500, 'keyboard seek is not dispatched twice');
+
+    realOverlay._scrollView.emit('scroll-event');
+    assert(realOverlay._followButton.visible && realOverlay._manualScrollPaused,
+        'manual scrolling exposes the follow button');
+    realOverlay._followButton.emit('clicked');
+    assert(!realOverlay._followButton.visible && !realOverlay._manualScrollPaused &&
+        realOverlay._manualScrollTimerId === 0, 'Now singing resumes immediately');
+    realOverlay._scrollView.emit('scroll-event');
+    timerHub.advanceBy(3000);
+    assert(!realOverlay._followButton.visible && !realOverlay._manualScrollPaused,
+        'automatic return hides the follow button');
+    realOverlay._scrollView.emit('scroll-event');
+    realOverlay._rows[1].btn.emit('clicked');
+    assert(seeks[2] === 5000 && !realOverlay._manualScrollPaused,
+        'lyric click uses the original lyric timestamp and resumes following');
+    slider.emit('drag-begin');
+    realOverlay.setState(Object.assign({}, sample, { track: { title: 'Next', length: 140 } }));
+    slider.emit('drag-end');
+    assert(seeks.length === 3, 'track change during scrubbing cancels the old seek');
+    realOverlay.setState(Object.assign({}, sample, { track: { title: 'Stream', length: 0 } }));
+    slider.emit('value-changed', 0.1);
+    assert(!slider.actor.reactive && seeks.length === 3, 'unknown duration disables scrubbing');
+    realOverlay._pin.emit('clicked');
+    assert(realOverlay.pinned && realOverlay.holdsOpen, 'pin holds the overlay open');
+    realOverlay._scrollView.emit('scroll-event');
     realOverlay.contract();
+    assert(!realOverlay.holdsOpen && realOverlay._manualScrollTimerId === 0,
+        'dismissal resets pin and manual scroll state');
     assert(realOverlay.isOpen === false && realOverlay.actor.reactive === false,
         'LyricsOverlay.contract immediately sets reactive=false');
     // Simulate pointer brushing the fading overlay during the 190ms contract animation
@@ -841,7 +907,28 @@ try {
     assert(mockGlobal.stage.signalCount('captured-event') === 0,
         'stage captured-event disconnected after overlay closes');
 
-    // 4. Explicit dismissal via applet click
+    // 4. Clicking opens immediately and a pin prevents automatic dismissal.
+    pointerPos = [850, 1055];
+    applet2.actor.emit('enter-event');
+    applet2.on_applet_clicked({});
+    assert(applet2._overlayOpen && !applet2._hoverOpenTimerId, 'click opens before the hover timeout');
+    spy2.holdsOpen = spy2.pinned = true;
+    pointerPos = [100, 100];
+    applet2.actor.emit('leave-event');
+    mockGlobal.stage.emit('captured-event', {
+        type: () => mockImports.gi.Clutter.EventType.BUTTON_PRESS,
+        get_coords: () => pointerPos,
+    });
+    timerHub.advanceBy(500);
+    assert(applet2._overlayOpen, 'outside click and pointer watchdog respect a pin');
+    applet2._applyState(Object.assign({}, baseState, { lyrics_status: 'loading', line: null }));
+    assert(applet2._overlayOpen, 'pin stays active while the next track is loading');
+    applet2._applyState(baseState);
+    applet2.on_applet_clicked({});
+    assert(!applet2._overlayOpen, 'panel click dismisses a pinned overlay');
+    spy2.holdsOpen = spy2.pinned = false;
+
+    // Explicit dismissal via applet click
     pointerPos = [850, 1055];
     applet2.actor.emit('enter-event');
     timerHub.advanceBy(120);
