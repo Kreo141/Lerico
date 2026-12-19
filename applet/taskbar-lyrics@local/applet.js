@@ -284,10 +284,7 @@ class TaskbarLyricsApplet extends Applet.Applet {
             }
             this._updateDisplay(false);
             if (!this._enableHoverExpand && (this._overlayOpen || this._hoverOpenTimerId > 0)) {
-                this._cancelHoverTimers();
-                this._appletHovered = false;
-                this._overlayHovered = false;
-                this._closeOverlay();
+                this._dismissOverlayNow();
             }
         } catch (e) {
             global.logError('[taskbar-lyrics] Overlay settings change error: ' + e);
@@ -492,6 +489,10 @@ class TaskbarLyricsApplet extends Applet.Applet {
         this._appletHovered = false;
         this._overlayHovered = false;
         this._closeOverlay();
+        // Loading is visible only while Focus is open and pinned.
+        if (this._state && this._state.lyrics_status === 'loading') {
+            this._updateDisplay(true);
+        }
     }
 
     on_applet_clicked(_event) {
@@ -521,7 +522,7 @@ class TaskbarLyricsApplet extends Applet.Applet {
                                 return GLib.SOURCE_CONTINUE;
                             }
                             this._hoverCloseTimerId = 0;
-                            this._closeOverlay();
+                            this._dismissOverlayNow();
                             return GLib.SOURCE_REMOVE;
                         }
                         this._hoverCloseTimerId = 0;

@@ -775,6 +775,24 @@ try {
     realOverlay.setState(Object.assign({}, sample, { track: { title: 'Next', length: 140 } }));
     slider.emit('drag-end');
     assert(seeks.length === 3, 'track change during scrubbing cancels the old seek');
+    const originalTrack = { ...sample, player: 'playerA' };
+    for (const replacement of [
+        { ...originalTrack, player: 'playerB' },
+        { ...originalTrack, track: { ...sample.track, length: 140 } },
+    ]) {
+        realOverlay.setState(originalTrack);
+        slider.emit('drag-begin');
+        slider.value = 0.65;
+        slider.emit('value-changed', slider.value);
+        realOverlay.setState(replacement);
+        slider.emit('drag-end');
+        assert(seeks.length === 3, 'player or duration change cancels a same-title drag');
+    }
+    slider.emit('drag-begin');
+    realOverlay.setState(originalTrack);
+    realOverlay.setState({ ...originalTrack, track: { ...sample.track, length: 140 } });
+    slider.emit('drag-end');
+    assert(seeks.length === 3, 'returning to the starting track cannot revive a cancelled drag');
     realOverlay.setState(Object.assign({}, sample, { track: { title: 'Stream', length: 0 } }));
     slider.emit('value-changed', 0.1);
     assert(!slider.actor.reactive && seeks.length === 3, 'unknown duration disables scrubbing');
@@ -930,6 +948,17 @@ try {
 
     // Explicit dismissal via applet click
     pointerPos = [850, 1055];
+    applet2.on_applet_clicked({});
+    spy2.holdsOpen = spy2.pinned = true;
+    applet2._applyState({ ...baseState, lyrics_status: 'loading', line: null });
+    assert(applet2._overlayOpen, 'pinned loading card is available to dismiss');
+    applet2.on_applet_clicked({});
+    spy2.holdsOpen = spy2.pinned = false;
+    assert(!applet2._shouldShow && !applet2._canExpandOverlay(),
+        'dismissing a loading card immediately ends the pinned visibility exception');
+    applet2.on_applet_clicked({});
+    assert(!applet2._overlayOpen, 'loading card cannot reopen during fade-out');
+    applet2._applyState(baseState);
     applet2.actor.emit('enter-event');
     timerHub.advanceBy(120);
     assert(applet2._overlayOpen === true, 'overlay opens for click-dismiss test');

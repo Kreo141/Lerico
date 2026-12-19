@@ -790,7 +790,7 @@ class LyricsOverlay {
         this._applyCardStyle(false);
 
         const trackKey = track
-            ? ((track.artist || '') + '|' + (track.title || '') + '|' + (track.album || ''))
+            ? JSON.stringify([this._state.player, track.artist, track.title, track.album, track.length])
             : '';
         const lineCount = lines.length > 0
             ? lines.length
@@ -804,6 +804,10 @@ class LyricsOverlay {
         const structureKey = trackKey + '::' + lineCount + '::' + lyricsStatus + '::' + provider;
 
         const trackChanged = (this._lastTrackKey !== null && trackKey !== this._lastTrackKey);
+        if (trackChanged && this._dragging) {
+            // Keep previewing until release, but never revive a stale seek.
+            this._dragTrack = null;
+        }
         this._lastTrackKey = trackKey;
 
         const rebuilt = (structureKey !== this._lastStructureKey);
