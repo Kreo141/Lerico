@@ -12,6 +12,8 @@ The scripts use `/usr/bin/python3` by default, even inside a virtual environment
 
 ### Install
 
+The Focus redesign shown above debuted in [v1.1.0](https://github.com/Kreo141/Lerico/releases/tag/v1.1.0). If you have v1.0.1, [download the v1.1.0 ZIP](https://github.com/Kreo141/Lerico/archive/refs/tags/v1.1.0.zip) and extract it before running the installer.
+
 Run the installer from the project directory.
 
 ```bash
