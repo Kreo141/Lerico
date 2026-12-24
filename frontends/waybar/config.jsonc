@@ -1,0 +1,18 @@
+// Lerico synced lyrics module for Waybar.
+// Add "custom/lerico" to your bar's "modules-left", "modules-center", or
+// "modules-right" list, then merge this block into ~/.config/waybar/config.jsonc.
+{
+    "custom/lerico": {
+        "exec": "lerico-waybar",
+        "return-type": "json",
+        // Keep false so Pango karaoke highlighting markup renders correctly.
+        // Switch to true if you pass "--plain" in exec.
+        "escape": false,
+        "restart-interval": 3,
+        "on-click": "lerico-focus",
+        "on-click-right": "dbus-send --session --dest=org.taskbarlyrics.Daemon --type=method_call /org/taskbarlyrics/Daemon org.taskbarlyrics.Daemon1.Refetch"
+        // Optional media controls via playerctl:
+        // "on-scroll-up": "playerctl position 5+",
+        // "on-scroll-down": "playerctl position 5-"
+    }
+}

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "KPlugin": {
+        "Id": "org.taskbarlyrics.plasma",
+        "Name": "Lerico — Taskbar Lyrics",
+        "Description": "Live word-by-word synced lyrics in the KDE Plasma 6 panel with a Focus overlay card.",
+        "Icon": "audio-x-generic",
+        "Version": "2.0.0",
+        "Category": "Multimedia",
+        "License": "MIT",
+        "Authors": [
+            {
+                "Name": "Lerico Contributors"
+            }
+        ],
+        "Website": "https://github.com/Kreo141/Lerico"
+    }
+}

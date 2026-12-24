@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="maxWidth" type="Int">
+      <label>Maximum lyric width (px)</label>
+      <default>450</default>
+    </entry>
+    <entry name="sungColor" type="String">
+      <label>Sung text color</label>
+      <default>rgb(255,255,255)</default>
+    </entry>
+    <entry name="unsungColor" type="String">
+      <label>Unsung text color</label>
+      <default>rgba(255,255,255,0.45)</default>
+    </entry>
+    <entry name="overflowMode" type="String">
+      <label>Long line behavior</label>
+      <default>marquee</default>
+    </entry>
+    <entry name="hideWhenPaused" type="Bool">
+      <label>Hide when paused</label>
+      <default>true</default>
+    </entry>
+    <entry name="fontSize" type="Int">
+      <label>Font size in points (0 = theme default)</label>
+      <default>0</default>
+    </entry>
+    <entry name="bold" type="Bool">
+      <label>Bold text</label>
+      <default>true</default>
+    </entry>
+    <entry name="overlayWidth" type="Int">
+      <label>Floating card width (px)</label>
+      <default>380</default>
+    </entry>
+    <entry name="overlayHeight" type="Int">
+      <label>Floating card height (px)</label>
+      <default>440</default>
+    </entry>
+    <entry name="accentTint" type="Bool">
+      <label>Use album colors in Focus and the panel</label>
+      <default>true</default>
+    </entry>
+    <entry name="bridgePort" type="Int">
+      <label>Local HTTP bridge port</label>
+      <default>41937</default>
+    </entry>
+  </group>
+</kcfg>

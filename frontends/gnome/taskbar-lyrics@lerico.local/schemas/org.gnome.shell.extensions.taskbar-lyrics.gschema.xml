@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.taskbar-lyrics"
+          path="/org/gnome/shell/extensions/taskbar-lyrics/">
+    <key name="max-width" type="i">
+      <range min="100" max="1200"/>
+      <default>450</default>
+      <summary>Maximum lyric width</summary>
+      <description>Maximum horizontal width in pixels before scrolling or truncating.</description>
+    </key>
+    <key name="sung-color" type="s">
+      <default>'rgb(255,255,255)'</default>
+      <summary>Sung text color</summary>
+      <description>Color for the already-sung portion of the lyric line.</description>
+    </key>
+    <key name="unsung-color" type="s">
+      <default>'rgba(255,255,255,0.45)'</default>
+      <summary>Unsung text color</summary>
+      <description>Color for the upcoming portion of the lyric line.</description>
+    </key>
+    <key name="animation-ms" type="i">
+      <range min="0" max="1000"/>
+      <default>280</default>
+      <summary>Line transition duration</summary>
+      <description>Duration of the slide and width animation between lyric lines in milliseconds (0 disables animation).</description>
+    </key>
+    <key name="overflow-mode" type="s">
+      <choices>
+        <choice value="marquee"/>
+        <choice value="truncate"/>
+      </choices>
+      <default>'marquee'</default>
+      <summary>Long line behavior</summary>
+      <description>How to display lyric lines wider than the maximum width.</description>
+    </key>
+    <key name="hide-when-paused" type="b">
+      <default>true</default>
+      <summary>Hide when paused</summary>
+      <description>Fade out and hide the indicator while playback is paused.</description>
+    </key>
+    <key name="font-size" type="i">
+      <range min="0" max="48"/>
+      <default>0</default>
+      <summary>Font size (0 = theme default)</summary>
+      <description>Custom font size in points, or 0 to use the panel theme default.</description>
+    </key>
+    <key name="bold" type="b">
+      <default>true</default>
+      <summary>Bold text</summary>
+      <description>Render lyric lines in bold weight.</description>
+    </key>
+    <key name="enable-hover-expand" type="b">
+      <default>true</default>
+      <summary>Enable Focus lyrics overlay</summary>
+      <description>Hover over or click the panel lyric to open Focus.</description>
+    </key>
+    <key name="overlay-width" type="i">
+      <range min="300" max="600"/>
+      <default>380</default>
+      <summary>Floating card width</summary>
+      <description>Width of the expanded floating lyrics card in pixels.</description>
+    </key>
+    <key name="overlay-height" type="i">
+      <range min="300" max="700"/>
+      <default>440</default>
+      <summary>Floating card height</summary>
+      <description>Height of the expanded floating lyrics card in pixels.</description>
+    </key>
+    <key name="accent-tint" type="b">
+      <default>true</default>
+      <summary>Use album colors in Focus and the panel</summary>
+      <description>Use the cover art for the card tint and default lyric colors. Custom lyric colors take precedence.</description>
+    </key>
+    <key name="panel-box" type="s">
+      <choices>
+        <choice value="left"/>
+        <choice value="center"/>
+        <choice value="right"/>
+      </choices>
+      <default>'center'</default>
+      <summary>Panel box</summary>
+      <description>Top panel section where the lyrics indicator is placed.</description>
+    </key>
+  </schema>
+</schemalist>

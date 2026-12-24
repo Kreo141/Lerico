@@ -1,5 +1,5 @@
 [Unit]
-Description=Taskbar Lyrics daemon (MPRIS synced lyrics for the Cinnamon panel)
+Description=Lerico synced lyrics daemon (MPRIS D-Bus service)
 After=dbus.socket
 
 [Service]

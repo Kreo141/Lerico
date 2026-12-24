@@ -1,0 +1,15 @@
+[Unit]
+Description=Lerico localhost HTTP-to-D-Bus bridge
+After=dbus.socket taskbar-lyrics.service
+PartOf=taskbar-lyrics.service
+
+[Service]
+WorkingDirectory=%h/.local/share/taskbar-lyrics
+Environment=PYTHONPATH=%h/.local/share/taskbar-lyrics
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m taskbar_lyrics.bridge serve
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

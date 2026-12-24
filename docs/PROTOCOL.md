@@ -1,6 +1,6 @@
 # IPC Protocol Contract
 
-Session D-Bus interface for communication between `taskbar_lyrics` daemon and `taskbar-lyrics@local` Cinnamon panel applet.
+Session D-Bus interface for communication between the `taskbar_lyrics` daemon and Lerico desktop frontends (Cinnamon, GNOME Shell, Waybar, XFCE, the standalone Focus window, and the localhost HTTP bridge).
 
 - **Bus:** Session D-Bus
 - **Bus name:** `org.taskbarlyrics.Daemon`
@@ -94,3 +94,68 @@ Session D-Bus interface for communication between `taskbar_lyrics` daemon and `t
 - `art_path` (at top level and duplicated in `track.art_path`) is the resolved local filesystem path to cached or local album artwork, or `""` when unavailable.
 - `accent_color` (at top level and duplicated in `track.accent_color`) is a dark-mode friendly `#rrggbb` ambient accent hex color extracted from `art_path`, or `""` when unavailable.
 - `lines` is the full list of lyric lines (`{"index", "start", "end", "text", "words"}`) when `lyrics_status == "found"` and lines exist, or `[]` otherwise. Each `end` is computed by `sync.effective_end`.
+
+---
+
+## Localhost HTTP-to-D-Bus Bridge
+
+For clients that cannot talk to Session D-Bus directly (such as the KDE Plasma 6 QML Plasmoid), `taskbar_lyrics.bridge` exposes a loopback-only HTTP bridge (`taskbar-lyrics-bridge.service`).
+
+- **Default bind address:** `127.0.0.1:41937` (loopback only; non-loopback binds are rejected)
+- **CLI entry point:** `lerico-bridge serve [--host 127.0.0.1] [--port 41937] [-v]` (also `get-state`, `seek <position_ms>`, `refetch`, `ping`)
+
+### Security Headers & Request Validation
+Every HTTP request is validated before dispatch:
+- Requests carrying an `Origin` header are rejected with `403 Forbidden` (blocks browser cross-origin requests).
+- `OPTIONS` requests are rejected with `403 Forbidden`.
+- `Host` must resolve to `127.0.0.1`, `localhost`, or `[::1]` (with optional `:port`); otherwise `403 Forbidden`.
+- Every `POST` request must include a non-empty `X-Lerico-Client` header (for example `X-Lerico-Client: plasma`); otherwise `403 Forbidden`.
+
+### Endpoints
+- `GET /health` -> `200 OK`
+  ```json
+  {
+    "ok": true,
+    "daemon_available": true,
+    "version": "2.0.0",
+    "seq": 123,
+    "bridge_rev": 4
+  }
+  ```
+- `GET /state` -> `200 OK`
+  Returns the full `Daemon1` State JSON object (or a default `NoPlayer` snapshot when the daemon is unavailable) augmented with:
+  - `daemon_available` (`bool`): whether `org.taskbarlyrics.Daemon` is currently owned on Session D-Bus.
+  - `bridge_monotonic` (`float`): bridge `time.monotonic()` timestamp when the response was serialized, allowing non-GLib clients (such as QML using `Date.now()`) to align `anchor_monotonic` without clock skew.
+  - `bridge_rev` (`int`): monotonically increasing revision incremented on every daemon state update and availability transition.
+- `GET /events?since_seq=<int>&since_rev=<int>&timeout=<float>` -> `200 OK` or `204 No Content`
+  Long-poll endpoint waiting on discrete state or availability transitions:
+  - If `since_rev` is provided, waits until `bridge_rev > since_rev`.
+  - Otherwise if `since_seq == -1`, returns immediately; else waits until `seq != since_seq` or `bridge_rev` changes (daemon appeared/vanished).
+  - `timeout` is clamped to `[0.1, 60.0]` seconds (default `25.0`).
+  - Returns `200 OK` with the augmented state JSON on change, or `204 No Content` on timeout.
+- `POST /seek`
+  Request body: `{"position_ms": 6000}` (`position_ms` must be a finite non-negative number; booleans, `NaN`/`Infinity`, negative values, or invalid JSON return `400 Bad Request`).
+  Marshals `Daemon1.Command('{"action":"seek","position_ms":...}')` onto the GLib main loop.
+  Returns `200 {"ok": true}`, or `503 {"ok": false, "error": "daemon_unavailable"}` if the daemon is offline.
+- `POST /refetch`
+  Marshals `Daemon1.Refetch()` onto the GLib main loop.
+  Returns `200 {"ok": true|false}`, or `503 {"ok": false, "error": "daemon_unavailable"}` if the daemon is offline.
+
+---
+
+## Standalone Focus Window D-Bus Control
+
+The standalone GTK3 Focus companion window (`taskbar_lyrics.focus_window`, launched via `lerico-focus`) is used by bar frontends such as Waybar and XFCE GenMon. It registers a single-instance Session D-Bus object so repeated clicks toggle or focus the existing window instead of spawning duplicates.
+
+- **Bus:** Session D-Bus
+- **Bus name:** `org.taskbarlyrics.FocusWindow`
+- **Object path:** `/org/taskbarlyrics/FocusWindow`
+- **Interface:** `org.taskbarlyrics.FocusWindow`
+
+### Methods
+- `Toggle() -> b` — Toggles visibility of the Focus window.
+- `Show() -> b` — Shows and raises the Focus window.
+- `Hide() -> b` — Hides the Focus window.
+- `Close() -> b` — Closes the Focus window process.
+
+When invoked via `lerico-focus` while another instance already owns `org.taskbarlyrics.FocusWindow`, the launcher sends `Toggle()` (or the method matching `--show` / `--hide` / `--close`) and exits `0`.

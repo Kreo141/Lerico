@@ -1,0 +1,9 @@
+{
+    "uuid": "taskbar-lyrics@lerico.local",
+    "name": "Lerico — Taskbar Lyrics",
+    "description": "Shows the current synced lyric line of the playing song with the Focus overlay",
+    "settings-schema": "org.gnome.shell.extensions.taskbar-lyrics",
+    "shell-version": ["45", "46", "47", "48"],
+    "version": 2,
+    "version-name": "2.0.0"
+}

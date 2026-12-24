@@ -1,0 +1,38 @@
+/* Lerico synced lyrics styling for Waybar.
+ * Append or @import this file from ~/.config/waybar/style.css.
+ */
+
+#custom-lerico {
+    padding: 0 10px;
+    margin: 0 4px;
+    border-radius: 6px;
+    font-weight: 600;
+    color: #f9f7f4;
+    background-color: transparent;
+    transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+#custom-lerico:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+#custom-lerico.playing {
+    opacity: 1.0;
+}
+
+#custom-lerico.paused {
+    opacity: 0.72;
+}
+
+#custom-lerico.hidden,
+#custom-lerico.disconnected,
+#custom-lerico.no-player,
+#custom-lerico.stopped,
+#custom-lerico.loading,
+#custom-lerico.instrumental,
+#custom-lerico.not-found {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    opacity: 0;
+}

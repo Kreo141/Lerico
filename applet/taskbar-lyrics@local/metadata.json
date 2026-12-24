@@ -2,7 +2,7 @@
     "uuid": "taskbar-lyrics@local",
     "name": "Taskbar Lyrics",
     "description": "Shows the current synced lyric line of the playing song",
-    "version": "1.1.0",
+    "version": "2.0.0",
     "icon": "audio-x-generic",
     "max-instances": 1,
     "cinnamon-version": [
